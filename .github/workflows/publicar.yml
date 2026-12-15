@@ -1,0 +1,74 @@
+# BARTOLINK · Genera el APK de Android y publica la web instalable (PWA)
+# Se ejecuta solo cada vez que subes cambios a la rama "main"
+# (o a mano desde la pestaña Actions -> "Publicar BARTOLINK" -> Run workflow).
+name: Publicar BARTOLINK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publicar
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: APK Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - run: npm ci
+      - run: npx cap sync android
+      - name: Compilar APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../BARTOLINK-beta.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BARTOLINK-beta-apk
+          path: BARTOLINK-beta.apk
+      - name: Publicar en "Releases" (enlace fijo de descarga)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: beta
+          name: BARTOLINK beta (Android)
+          prerelease: true
+          make_latest: true
+          files: BARTOLINK-beta.apk
+          body: |
+            Versión de prueba de BARTOLINK para Android.
+            Descarga **BARTOLINK-beta.apk** desde el móvil y ábrelo para instalarlo
+            (Android pedirá permitir "instalar aplicaciones desconocidas").
+            Compilación nº ${{ github.run_number }}.
+
+  web:
+    name: Web instalable (iPhone y Android)
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: www
+      - id: deploy
+        uses: actions/deploy-pages@v4

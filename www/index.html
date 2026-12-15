@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#3f312b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="BARTOLINK">
+  <meta name="description" content="BARTOLINK · Plataforma IoT e IA para truficultura de precisión (Teruel)">
+  <title>BARTOLINK · Truficultura de precisión</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="img/icon-32.png">
+  <link rel="apple-touch-icon" href="img/icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="vendor/fonts.css">
+
+  <!-- Librerías incluidas en la app (funciona sin conexión) -->
+  <link rel="stylesheet" href="vendor/tailwind.css">
+  <script src="js/theme.js?v=0.6.0"></script>
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="vendor/chart.umd.js"></script>
+  <script src="vendor/html2pdf.bundle.min.js"></script>
+  <script src="vendor/qrcode.min.js"></script>
+  <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
+
+  <link rel="stylesheet" href="css/app.css?v=0.6.0">
+</head>
+<body class="h-full flex flex-col overflow-hidden mode-simple">
+
+  <!-- Pantalla de carga con la marca -->
+  <div id="splash" aria-hidden="true"><img src="img/logo-full.png" alt="BARTOLINK"><div class="bar"></div></div>
+
+  <!-- ==================== CABECERA ==================== -->
+  <header class="app-header h-16 flex-shrink-0 px-3 md:px-5 flex items-center justify-between gap-3 z-30 shadow-md">
+    <a href="#/inicio" class="flex items-center gap-2.5 min-w-0" aria-label="BARTOLINK · Inicio">
+      <img src="img/logo-mark.png" alt="" class="brand-mark">
+      <div class="min-w-0 flex flex-col gap-1">
+        <div class="flex items-center gap-2">
+          <img src="img/logo-wordmark.png" alt="BARTOLINK" class="brand-word">
+          <span id="api-mode-badge" class="chip !border-[#d9a043] !bg-[#d9a043]/20 !text-[#e3ba66] text-[10px] !py-0">DEMO</span>
+        </div>
+        <div class="hdr-sub text-[10.5px] hidden sm:block truncate tracking-wide">Truficultura de precisión · IoT + IA</div>
+      </div>
+    </a>
+
+    <div class="flex items-center gap-2">
+      <!-- Clima actual -->
+      <div id="hdr-weather" class="hdr-chip hidden lg:flex items-center gap-3 px-3 py-1.5 rounded-xl text-xs">
+        <span class="flex items-center gap-1.5"><i class="fa-solid fa-temperature-half text-[#e3ba66]"></i><b id="hdr-temp">–</b></span>
+        <span class="flex items-center gap-1.5"><i class="fa-solid fa-droplet text-[#9bbcad]"></i><b id="hdr-hum">–</b></span>
+        <span class="hidden xl:flex items-center gap-1.5"><i class="fa-solid fa-cloud-rain text-[#a2b6c7]"></i><b id="hdr-rain">–</b></span>
+      </div>
+      <!-- Estado de red LoRaWAN -->
+      <div id="hdr-network" class="hdr-chip hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs" title="Estado de la red de sensores">
+        <span id="hdr-net-dot" class="w-2 h-2 rounded-full bg-[#85735f]"></span>
+        <span id="hdr-net-text" class="font-semibold">Conectando…</span>
+      </div>
+      <!-- Modo sencillo / técnico -->
+      <div class="seg" role="group" aria-label="Nivel de detalle">
+        <button data-mode="simple" class="active" title="Lenguaje sencillo, para el día a día"><i class="fa-solid fa-seedling sm:mr-1"></i><span class="hidden sm:inline">Sencillo</span></button>
+        <button data-mode="tech" title="Datos técnicos completos"><i class="fa-solid fa-flask sm:mr-1"></i><span class="hidden sm:inline">Técnico</span></button>
+      </div>
+      <!-- Usuario -->
+      <button id="user-btn" class="user-btn hidden items-center gap-2 rounded-xl pl-1 pr-2 h-10" aria-label="Mi cuenta">
+        <span id="user-avatar" class="avatar w-8 h-8 rounded-lg flex items-center justify-center text-sm">?</span>
+        <span id="user-name-hdr" class="hidden md:inline text-sm font-semibold max-w-[8rem] truncate"></span>
+        <i class="fa-solid fa-chevron-down text-[10px] opacity-70 hidden md:inline"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== CUERPO ==================== -->
+  <div class="flex-1 flex overflow-hidden relative">
+
+    <!-- Menú lateral (ordenador) -->
+    <aside class="w-60 bg-[#FBF7F0] border-r border-slate-800 hidden md:flex flex-col justify-between p-3 flex-shrink-0">
+      <nav class="space-y-1" id="side-nav">
+        <a href="#/inicio" data-nav="inicio" class="nav-item"><i class="fa-solid fa-house"></i> Inicio</a>
+        <a href="#/mapa" data-nav="mapa" class="nav-item"><i class="fa-solid fa-map-location-dot"></i> Mapa y sensores</a>
+        <a href="#/clima" data-nav="clima" class="nav-item"><i class="fa-solid fa-cloud-sun-rain"></i> Clima y riego</a>
+        <a href="#/historico" data-nav="historico" class="nav-item"><i class="fa-solid fa-chart-line"></i> Histórico</a>
+        <a href="#/calendario" data-nav="calendario" class="nav-item"><i class="fa-solid fa-calendar-days"></i> Calendario</a>
+        <a href="#/igp" data-nav="igp" class="nav-item"><i class="fa-solid fa-award text-amber-400"></i> Cosecha y ventas</a>
+        <a href="#/cuaderno" data-nav="cuaderno" class="nav-item"><i class="fa-solid fa-book"></i> Cuaderno de campo</a>
+      </nav>
+      <div class="space-y-2">
+        <button id="btn-open-assistant-side" class="w-full btn btn-secondary justify-start"><i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i> Asistente IA</button>
+        <button id="btn-settings" class="w-full btn btn-ghost justify-start text-slate-400"><i class="fa-solid fa-gear"></i> Ajustes</button>
+        <div class="text-[10px] text-slate-500 px-2 flex justify-between"><span>© BARTOLINK</span><span id="app-version"></span></div>
+      </div>
+    </aside>
+
+    <!-- Área de trabajo -->
+    <main id="workspace" class="flex-1 relative overflow-y-auto">
+      <section data-view="inicio" class="view hidden"></section>
+      <section data-view="mapa" class="view hidden h-full"></section>
+      <section data-view="clima" class="view hidden"></section>
+      <section data-view="historico" class="view hidden"></section>
+      <section data-view="calendario" class="view hidden"></section>
+      <section data-view="igp" class="view hidden"></section>
+      <section data-view="cuaderno" class="view hidden"></section>
+    </main>
+  </div>
+
+  <!-- Barra inferior (móvil) -->
+  <nav class="bottom-nav md:hidden fixed bottom-0 left-0 right-0 bg-[#FBF7F0]/95 border-t border-slate-800 shadow-[0_-4px_16px_rgba(63,49,43,0.08)] flex z-40 backdrop-blur" id="bottom-nav">
+    <a href="#/inicio" data-nav="inicio"><i class="fa-solid fa-house"></i>Inicio</a>
+    <a href="#/mapa" data-nav="mapa"><i class="fa-solid fa-map-location-dot"></i>Mapa</a>
+    <a href="#/clima" data-nav="clima"><i class="fa-solid fa-cloud-sun-rain"></i>Clima</a>
+    <a href="#/historico" data-nav="historico"><i class="fa-solid fa-chart-line"></i>Datos</a>
+    <a href="#/calendario" data-nav="calendario"><i class="fa-solid fa-calendar-days"></i>Agenda</a>
+    <a href="#/igp" data-nav="igp"><i class="fa-solid fa-award"></i>Cosecha</a>
+    <a href="#/cuaderno" data-nav="cuaderno"><i class="fa-solid fa-book"></i>Cuaderno</a>
+  </nav>
+
+  <!-- Botón flotante del asistente -->
+  <button id="assistant-fab" class="fixed right-4 bottom-5 z-40 flex items-center gap-2 rounded-full bg-emerald-600 hover:bg-emerald-500 text-cream shadow-xl shadow-emerald-600/30 px-4 h-14" aria-label="Abrir asistente IA">
+    <i class="fa-solid fa-wand-magic-sparkles text-lg"></i><span class="hidden sm:inline font-semibold">Pregunta al asistente</span>
+  </button>
+
+  <!-- ==================== ASISTENTE IA ==================== -->
+  <aside id="assistant-panel" class="closed fixed z-[1500] inset-0 md:inset-auto md:top-16 md:right-0 md:bottom-0 md:w-[440px] glass-card md:border-l border-slate-800 flex flex-col" aria-label="Asistente IA">
+    <div class="flex items-center justify-between px-4 h-16 border-b border-slate-800 flex-shrink-0">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl brand-tile flex items-center justify-center"><img src="img/logo-mark.png" alt="" class="w-8 h-auto"></div>
+        <div>
+          <div class="font-bold text-white text-sm">Asistente trufícola</div>
+          <div class="text-[11px] text-slate-400 flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span id="assistant-engine">Conoce tus parcelas y sensores</span></div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1">
+        <button id="assistant-clear" class="w-10 h-10 rounded-xl hover:bg-slate-800 text-slate-400" title="Borrar conversación"><i class="fa-solid fa-broom"></i></button>
+        <button id="assistant-close" class="w-10 h-10 rounded-xl hover:bg-slate-800 text-slate-300" title="Cerrar"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+    </div>
+    <div id="assistant-messages" class="flex-1 overflow-y-auto p-4 space-y-3 text-sm"></div>
+    <div id="assistant-suggestions" class="px-4 pb-2 flex gap-2 overflow-x-auto flex-shrink-0"></div>
+    <div class="p-3 border-t border-slate-800 flex-shrink-0" style="padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));">
+      <div id="assistant-attachment" class="hidden mb-2 flex items-center gap-2 bg-slate-900 border border-slate-800 rounded-xl p-2">
+        <img id="assistant-attachment-img" class="w-12 h-12 rounded-lg object-cover" alt="Imagen adjunta">
+        <div class="flex-1 text-xs text-slate-300 truncate" id="assistant-attachment-name"></div>
+        <button id="assistant-attachment-remove" class="w-8 h-8 rounded-lg hover:bg-slate-800 text-slate-400"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="assistant-listening" class="hidden text-xs text-amber-400 font-semibold text-center pb-2 animate-pulse"><i class="fa-solid fa-microphone mr-1"></i>Te escucho… habla ahora</div>
+      <form id="assistant-form" class="flex items-end gap-2">
+        <label class="w-11 h-11 flex items-center justify-center rounded-xl bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-300 cursor-pointer flex-shrink-0" title="Adjuntar foto">
+          <i class="fa-solid fa-camera"></i>
+          <input id="assistant-file" type="file" accept="image/*" capture="environment" class="hidden">
+        </label>
+        <button type="button" id="assistant-mic" class="w-11 h-11 flex items-center justify-center rounded-xl bg-slate-900 border border-slate-800 hover:bg-slate-800 text-amber-400 flex-shrink-0" title="Hablar"><i class="fa-solid fa-microphone"></i></button>
+        <textarea id="assistant-input" rows="1" maxlength="1000" class="textarea flex-1 resize-none max-h-32" placeholder="Escribe o dicta tu pregunta…"></textarea>
+        <button type="submit" id="assistant-send" class="w-11 h-11 flex items-center justify-center rounded-xl bg-emerald-600 hover:bg-emerald-500 text-cream flex-shrink-0" title="Enviar"><i class="fa-solid fa-paper-plane"></i></button>
+      </form>
+    </div>
+  </aside>
+
+  <div id="toast-host" aria-live="polite"></div>
+  <div id="print-area"></div>
+
+  <!-- ==================== CÓDIGO DE LA APLICACIÓN ==================== -->
+  <script src="js/config.js?v=0.6.0"></script>
+  <script src="js/core/utils.js?v=0.6.0"></script>
+  <script src="js/core/auth.js?v=0.6.0"></script>
+  <script src="js/core/agronomy.js?v=0.6.0"></script>
+  <script src="js/core/sigpac.js?v=0.6.0"></script>
+  <script src="js/core/mock-server.js?v=0.6.0"></script>
+  <script src="js/core/api.js?v=0.6.0"></script>
+  <script src="js/core/store.js?v=0.6.0"></script>
+  <script src="js/modules/home.js?v=0.6.0"></script>
+  <script src="js/modules/map.js?v=0.6.0"></script>
+  <script src="js/modules/climate.js?v=0.6.0"></script>
+  <script src="js/modules/history.js?v=0.6.0"></script>
+  <script src="js/modules/sales.js?v=0.6.0"></script>
+  <script src="js/modules/igp.js?v=0.6.0"></script>
+  <script src="js/modules/calendar.js?v=0.6.0"></script>
+  <script src="js/modules/notebook.js?v=0.6.0"></script>
+  <script src="js/modules/assistant.js?v=0.6.0"></script>
+  <script src="js/modules/auth.js?v=0.6.0"></script>
+  <script src="js/app.js?v=0.6.0"></script>
+<script>
+  // PWA: service worker (no se usa dentro del APK, que ya lleva los ficheros)
+  if ("serviceWorker" in navigator && location.protocol === "https:" && !window.Capacitor) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  }
+</script>
+</body>
+</html>

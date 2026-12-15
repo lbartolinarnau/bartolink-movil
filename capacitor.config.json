@@ -1,0 +1,7 @@
+{
+  "appId": "es.bartolink.app",
+  "appName": "BARTOLINK",
+  "webDir": "www",
+  "backgroundColor": "#3f312b",
+  "android": { "allowMixedContent": false }
+}

@@ -1,0 +1,256 @@
+/* BARTOLINK · Arranque de la aplicación: rutas, navegación, cabecera y ajustes */
+window.BL = window.BL || {};
+
+(function () {
+  const U = BL.utils;
+  const S = BL.store;
+
+  // Cada módulo expone { init(el), show(params) }
+  const MODULES = {
+    inicio: BL.modules.home,
+    mapa: BL.modules.map,
+    clima: BL.modules.climate,
+    historico: BL.modules.history,
+    calendario: BL.modules.calendar,
+    igp: BL.modules.igp,
+    cuaderno: BL.modules.notebook,
+  };
+  const initialized = {};
+  let current = null;
+
+  // ---------------- Rutas (#/vista?param=valor) ----------------
+  function parseHash() {
+    const raw = (window.location.hash || "#/inicio").replace(/^#\/?/, "");
+    const [view, qs] = raw.split("?");
+    return { view: MODULES[view] ? view : "inicio", params: Object.fromEntries(new URLSearchParams(qs || "")) };
+  }
+
+  async function route() {
+    const { view, params } = parseHash();
+    document.querySelectorAll("section.view").forEach((s) => s.classList.toggle("hidden", s.dataset.view !== view));
+    document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === view));
+    const el = document.querySelector(`section[data-view="${view}"]`);
+    const mod = MODULES[view];
+    try {
+      if (!initialized[view]) { await mod.init(el); initialized[view] = true; }
+      if (current !== view) document.getElementById("workspace").scrollTop = 0;
+      current = view;
+      await mod.show(params || {});
+    } catch (e) {
+      console.error(e);
+      el.innerHTML = errorBox(e);
+    }
+  }
+
+  function errorBox(e) {
+    return `<div class="p-6 max-w-xl mx-auto"><div class="card p-6 text-center space-y-3">
+      <i class="fa-solid fa-plug-circle-xmark text-3xl text-red-400"></i>
+      <div class="font-bold text-white">No se han podido cargar los datos</div>
+      <div class="text-sm text-slate-400">${U.esc(e.message || e)}</div>
+      <button class="btn btn-secondary" onclick="location.reload()"><i class="fa-solid fa-rotate"></i> Reintentar</button></div></div>`;
+  }
+
+  BL.navigate = function (view, params) {
+    const qs = params ? "?" + new URLSearchParams(params).toString() : "";
+    const target = `#/${view}${qs}`;
+    if (window.location.hash === target) route();
+    else window.location.hash = target;
+  };
+
+  // ---------------- Modo sencillo / técnico ----------------
+  function applyMode(mode) {
+    document.body.classList.toggle("mode-simple", mode !== "tech");
+    document.body.classList.toggle("mode-tech", mode === "tech");
+    document.querySelectorAll(".seg [data-mode]").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+  }
+
+  // ---------------- Cabecera ----------------
+  async function refreshHeader() {
+    try {
+      const p = S.state.parcels[0];
+      if (!p) return;
+      const w = await S.weatherForParcel(p.id);
+      document.getElementById("hdr-temp").textContent = `${U.num(w.current.temp_c)} °C`;
+      document.getElementById("hdr-hum").textContent = `${Math.round(w.current.humidity_pct)} %`;
+      document.getElementById("hdr-rain").textContent = `${U.num(w.current.precipitation_mm)} mm`;
+      document.getElementById("hdr-weather").title = `Clima actual en ${p.municipality}${w.source === "simulated" ? " (simulado)" : " (Open-Meteo)"}`;
+    } catch (e) { /* la cabecera no es crítica */ }
+  }
+
+  async function refreshHealth() {
+    const dot = document.getElementById("hdr-net-dot");
+    const txt = document.getElementById("hdr-net-text");
+    try {
+      const h = await BL.api.health();
+      dot.className = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse";
+      txt.textContent = h.mode === "demo" ? "LoRaWAN · demo" : "LoRaWAN · en línea";
+    } catch (e) {
+      dot.className = "w-2 h-2 rounded-full bg-red-500";
+      txt.textContent = "Sin conexión";
+    }
+  }
+
+  // ---------------- Ajustes ----------------
+  function openSettings() {
+    const live = BL.config.API_MODE === "live";
+    U.openModal({
+      title: "Ajustes",
+      icon: "fa-gear",
+      body: `
+        <div class="space-y-4">
+          <div class="list-card">
+            <div class="text-xs text-slate-400 mb-1">Origen de los datos</div>
+            <div class="font-semibold text-white">${live ? "Servidor BARTOLINK (en vivo)" : "Demo con datos simulados"}</div>
+            <div class="text-xs text-slate-500 mt-1 font-mono break-all">${live ? U.esc(BL.config.API_BASE_URL) : "Servidor simulado en el navegador · mismo contrato que la API real"}</div>
+          </div>
+          <div class="list-card text-xs text-slate-400 space-y-1">
+            <div><b class="text-slate-200">Conectar al backend:</b> abre la web con <span class="font-mono text-emerald-300">?api=live</span> (y opcionalmente <span class="font-mono text-emerald-300">&amp;apiUrl=http://IP:8000</span>).</div>
+            <div><b class="text-slate-200">Versión:</b> ${U.esc(BL.config.APP_VERSION)}</div>
+          </div>
+          <div class="list-card flex items-center justify-between gap-2">
+            <div class="min-w-0"><div class="text-xs text-slate-400">Sesión iniciada como</div><div class="font-semibold text-white truncate">${U.esc((BL.auth.getUser() || {}).email || "")}</div></div>
+            <button id="btn-logout" class="btn btn-secondary btn-sm"><i class="fa-solid fa-right-from-bracket"></i> Salir</button>
+          </div>
+          ${live ? "" : `<div class="list-card">
+            <div class="font-semibold text-white mb-1">Restablecer la demo</div>
+            <div class="text-xs text-slate-400 mb-3">Borra las parcelas, cosechas, ventas y anotaciones de tu cuenta y vuelve a los datos de ejemplo.</div>
+            <button id="btn-reset-demo" class="btn btn-danger btn-sm"><i class="fa-solid fa-rotate-left"></i> Restablecer datos de demo</button>
+          </div>`}
+        </div>`,
+      onOpen: (m) => {
+        const lo = m.querySelector("#btn-logout");
+        if (lo) lo.addEventListener("click", logout);
+        const b = m.querySelector("#btn-reset-demo");
+        if (b) b.addEventListener("click", async () => {
+          if (!(await U.confirmDialog("¿Seguro que quieres borrar todo lo creado y volver a los datos de ejemplo?", { okLabel: "Restablecer", danger: true }))) return;
+          await BL.api.resetDemo();
+          window.location.reload();
+        });
+      },
+    });
+  }
+
+  // ---------------- Pantalla de carga ----------------
+  const splashStart = Date.now();
+  function hideSplash() {
+    const el = document.getElementById("splash");
+    if (!el || el.classList.contains("hide")) return;
+    setTimeout(() => { el.classList.add("hide"); setTimeout(() => el.remove(), 600); }, Math.max(0, 700 - (Date.now() - splashStart)));
+  }
+  setTimeout(hideSplash, 5000); // por si algo tarda demasiado
+
+  // ---------------- Usuario ----------------
+  function setupUserUI() {
+    const u = BL.auth.getUser();
+    const btn = document.getElementById("user-btn");
+    btn.classList.remove("hidden");
+    btn.classList.add("flex");
+    document.getElementById("user-avatar").textContent = BL.auth.initials();
+    document.getElementById("user-name-hdr").textContent = BL.auth.firstName();
+    btn.title = `${u.name} ${u.surname || ""} · ${u.email}`;
+    btn.addEventListener("click", openAccount);
+  }
+
+  function openAccount() {
+    const u = BL.auth.getUser();
+    U.openModal({
+      title: "Mi cuenta",
+      icon: "fa-circle-user",
+      size: "sm",
+      body: `
+        <div class="flex items-center gap-3 mb-4">
+          <div class="avatar w-14 h-14 rounded-2xl flex items-center justify-center text-xl">${U.esc(BL.auth.initials())}</div>
+          <div class="min-w-0">
+            <div class="font-bold text-white text-lg truncate">${U.esc(`${u.name} ${u.surname || ""}`.trim())}</div>
+            <div class="text-sm text-slate-400 truncate">${U.esc(u.email)}</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 gap-2">
+          ${u.farm_name ? `<div class="list-card !p-2.5"><div class="text-[11px] text-slate-400">Explotación</div><div class="text-white font-semibold">${U.esc(u.farm_name)}</div></div>` : ""}
+          <div class="list-card !p-2.5"><div class="text-[11px] text-slate-400">Perfil</div><div class="text-white font-semibold">${u.role === "TECNICO" ? "Ingeniero/a o técnico/a" : "Truficultor/a"}</div></div>
+          <div class="list-card !p-2.5"><div class="text-[11px] text-slate-400">Cliente desde</div><div class="text-white font-semibold">${U.fmtDate(u.created_at, { day: "numeric", month: "long", year: "numeric" })}</div></div>
+        </div>`,
+      actions: [
+        { label: '<i class="fa-solid fa-gear"></i> Ajustes', cls: "btn btn-secondary", onClick: () => setTimeout(openSettings, 50) },
+        { label: '<i class="fa-solid fa-right-from-bracket"></i> Cerrar sesión', cls: "btn btn-danger", onClick: logout },
+      ],
+    });
+  }
+
+  async function logout() {
+    try { await BL.api.logout(); } catch (e) { /* aunque falle, se cierra en este dispositivo */ }
+    BL.auth.clear();
+    try { sessionStorage.removeItem("bartolink.chat.v1"); } catch (e) { /* ignorar */ }
+    window.location.hash = "#/inicio";
+    window.location.reload();
+  }
+
+  // ---------------- Arranque ----------------
+  async function boot() {
+    document.getElementById("app-version").textContent = `v${BL.config.APP_VERSION}`;
+    const badge = document.getElementById("api-mode-badge");
+    if (BL.config.API_MODE === "live") {
+      badge.textContent = "EN VIVO";
+      badge.className = "chip border-emerald-700 bg-emerald-950/70 text-emerald-300 text-[10px]";
+    }
+
+    applyMode(S.state.prefs.mode);
+    document.querySelectorAll(".seg [data-mode]").forEach((b) => b.addEventListener("click", () => {
+      S.setMode(b.dataset.mode);
+      applyMode(b.dataset.mode);
+      U.toast(b.dataset.mode === "tech" ? "Modo técnico: se muestran todos los datos" : "Modo sencillo: lo esencial y en lenguaje claro", "info", 2500);
+    }));
+
+    document.getElementById("btn-settings").addEventListener("click", openSettings);
+
+    // ---- Sesión: sin usuario identificado se muestra la pantalla de acceso ----
+    BL.onUnauthorized = () => {
+      if (document.getElementById("auth-screen")) return;
+      U.closeModal();
+      BL.modules.auth.show("login");
+      U.toast("Tu sesión ha caducado. Vuelve a iniciar sesión.", "warning", 6000);
+    };
+    if (!BL.auth.getToken()) { hideSplash(); BL.modules.auth.show("login"); return; }
+    try {
+      const me = await BL.api.me();
+      BL.auth.setUser(me.user);
+      S.state.user = me.user;
+    } catch (e) {
+      hideSplash();
+      if (e.status !== 401) U.toast(e.message, "error", 8000);
+      BL.modules.auth.show("login");
+      return;
+    }
+    setupUserUI();
+
+    try {
+      await S.ensureLoaded();
+    } catch (e) {
+      U.toast(e.message, "error", 8000);
+    }
+
+    BL.modules.assistant.init();
+    window.addEventListener("hashchange", route);
+    await route();
+    hideSplash();
+
+    refreshHeader();
+    refreshHealth();
+
+    // Refresco periódico de sensores (en producción llegan por LoRaWAN cada ~15 min)
+    setInterval(async () => {
+      try { await S.refreshSensors(); } catch (e) { /* silencioso */ }
+      refreshHealth();
+    }, 60000);
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    boot().catch((e) => {
+      console.error(e);
+      const sp = document.getElementById("splash");
+      if (sp) sp.innerHTML = `<img src="img/logo-full.png" alt="BARTOLINK">
+        <div style="color:#F6F1E2;text-align:center;max-width:320px;font-size:14px">No se ha podido cargar la aplicación completa.<br>Comprueba la conexión y vuelve a intentarlo.</div>
+        <button onclick="location.reload()" style="background:#66792d;color:#F6F1E2;border-radius:12px;padding:10px 18px;font-weight:600">Reintentar</button>`;
+    });
+  });
+})();
