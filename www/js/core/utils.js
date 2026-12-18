@@ -296,14 +296,15 @@ BL.utils = (function () {
     toast("Preparando el PDF…", "info", 2500);
     // La hoja se coloca en la esquina superior izquierda, detrás de la app (z-index negativo):
     // si se coloca fuera de la pantalla el generador la captura en blanco.
-    // Ancho útil de un A4 con márgenes de 10 mm a 96 ppp: así la hoja cabe exacta en la página
-    const width = orientation === "portrait" ? 700 : 1040;
+    // Ancho útil de un A4 con márgenes de 10 mm a 96 ppp (277 mm o 190 mm). El generador mete la hoja
+    // en una caja de ese ancho: la hoja no debe tener ancho fijo propio o se desplaza y se corta un lado.
+    const width = orientation === "portrait" ? 718 : 1047;
     const stage = document.createElement("div");
     stage.setAttribute("aria-hidden", "true");
     stage.style.cssText = `position:fixed;left:0;top:0;width:${width}px;height:0;overflow:visible;z-index:-1;pointer-events:none;`;
     const holder = document.createElement("div");
     holder.className = "pdf-sheet";
-    holder.style.cssText = `position:static;left:auto;width:${width}px;`;
+    holder.style.cssText = "position:static;left:auto;width:auto;";
     holder.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #3f312b;padding-bottom:8px;margin-bottom:12px">
         <div style="display:flex;align-items:center;gap:10px">
@@ -321,7 +322,7 @@ BL.utils = (function () {
           margin: 10,
           filename,
           image: { type: "jpeg", quality: 0.92 },
-          html2canvas: { scale: isTouchDevice() ? 1.5 : 2, backgroundColor: "#ffffff", scrollX: 0, scrollY: 0, windowWidth: width, useCORS: true },
+          html2canvas: { scale: isTouchDevice() ? 1.5 : 2, backgroundColor: "#ffffff", scrollX: 0, scrollY: 0, useCORS: true },
           jsPDF: { unit: "mm", format: "a4", orientation },
           pagebreak: { mode: ["css", "legacy"], avoid: ["tr"] },
         })
