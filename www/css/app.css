@@ -104,9 +104,10 @@ h1, h2, h3, .font-display { font-family: "Montserrat", "Inter", system-ui, sans-
 .nav-item i { width: 1.1rem; text-align: center; }
 
 .bottom-nav { height: calc(var(--nav-h) + var(--safe-bottom)); padding-bottom: var(--safe-bottom); }
-.bottom-nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; flex: 1; min-width: 0; font-size: 9.5px; letter-spacing: -0.01em; font-weight: 600; color: #85735f; height: var(--nav-h); }
-.bottom-nav a i { font-size: 1.1rem; }
-.bottom-nav a.active { color: #66792d; }
+.bottom-nav a, .bottom-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; flex: 1; min-width: 0; font-size: 12px; font-weight: 600; color: #6A5A4A; height: var(--nav-h); position: relative; }
+.bottom-nav a i, .bottom-nav button i { font-size: 1.25rem; width: 3.25rem; height: 1.85rem; display: flex; align-items: center; justify-content: center; border-radius: 999px; transition: background .15s; }
+.bottom-nav a.active, .bottom-nav button.active { color: #4f5e25; }
+.bottom-nav a.active i, .bottom-nav button.active i { background: #e8eed2; color: #4f5e25; }
 
 @media (max-width: 767px) {
   main#workspace { padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 72px); }
@@ -212,3 +213,50 @@ body.drawing .leaflet-container { cursor: crosshair; }
 .auth-brand { background: var(--brand); }
 .auth-tab { padding: 0.6rem 1rem; font-weight: 700; font-size: 0.9rem; color: #85735f; border-bottom: 2px solid transparent; }
 .auth-tab.active { color: var(--ink); border-color: #66792d; }
+
+
+/* =====================================================================
+ * Legibilidad en móvil (v0.7)
+ * ===================================================================== */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+/* Pestañas segmentadas: siempre visibles enteras, sin scroll lateral */
+.tabs-seg { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 4px; padding: 4px; border-radius: 14px; background: #EDE3D3; border: 1px solid #E0D3BF; }
+.tabs-seg button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 4px; border-radius: 10px; font-size: 13px; font-weight: 700; color: #6A5A4A; line-height: 1.15; text-align: center; min-height: 52px; transition: background .15s, color .15s; }
+.tabs-seg button i { font-size: 1rem; }
+.tabs-seg button.active { background: #FFFCF6; color: #2A221D; box-shadow: 0 1px 4px rgba(63,49,43,.14); }
+.tabs-seg button.active i { color: #66792d; }
+@media (min-width: 640px) {
+  .tabs-seg { display: inline-grid; }
+  .tabs-seg button { flex-direction: row; gap: 8px; min-height: 0; padding: 9px 18px; font-size: 14px; }
+}
+
+/* Ventanas: altura real de la pantalla del móvil (sin barras del navegador) */
+#bl-modal > div { max-height: 92vh; max-height: 92dvh; }
+
+@media (max-width: 767px) {
+  /* Nada de textos diminutos: mínimo 12 px */
+  .text-\[10px\], .text-\[10\.5px\], .text-\[11px\] { font-size: 12px !important; line-height: 1.35 !important; }
+  /* Cifras grandes algo más contenidas para que no partan línea */
+  .card .text-3xl { font-size: 1.6rem; line-height: 2rem; }
+  .card .text-2xl { font-size: 1.4rem; line-height: 1.8rem; }
+  /* Botones de las ventanas: anchos y fáciles de pulsar */
+  #bl-modal [data-actions] { display: flex; flex-wrap: wrap; }
+  #bl-modal [data-actions] .btn { flex: 1 1 40%; justify-content: center; min-height: 46px; }
+  #bl-modal [data-body] { padding-left: 1rem; padding-right: 1rem; }
+  /* Sugerencias del asistente: en varias líneas, nunca con scroll lateral */
+  #assistant-suggestions { flex-wrap: wrap; overflow: visible; }
+  .chip { font-size: 12px; }
+  /* Red de seguridad: la página nunca se desplaza en horizontal */
+  main#workspace, section.view { overflow-x: hidden; }
+  .grid > *, .flex > * { min-width: 0; }
+  /* Tablas que queden: que no rompan la pantalla */
+  .table { font-size: 13px; }
+}
+
+/* Pantallas muy estrechas (iPhone SE, Android pequeños) */
+@media (max-width: 359px) {
+  .xs-hide { display: none; }
+  .btn { padding-left: .75rem; padding-right: .75rem; }
+  h1.text-lg { font-size: 1.05rem; }
+}

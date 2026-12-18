@@ -35,10 +35,10 @@ BL.modules.history = (function () {
           <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
               <h1 class="text-lg font-extrabold text-white flex items-center gap-2"><i class="fa-solid fa-chart-line text-violet-400"></i> Histórico</h1>
-              <p class="text-xs text-slate-400">Cómo ha evolucionado el suelo en cada punto de medida</p>
+              <p class="text-xs text-slate-400 hidden sm:block">Cómo ha evolucionado el suelo en cada punto de medida</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <select id="hist-sensor" class="select sm:w-72" aria-label="Sensor">
+              <select id="hist-sensor" class="select w-full sm:w-72" aria-label="Sensor">
                 ${S.state.parcels.map((p) => {
                   const ss = sensors.filter((s) => s.parcel_id === p.id);
                   if (!ss.length) return "";
@@ -88,7 +88,7 @@ BL.modules.history = (function () {
     const avg = vals.reduce((a, v) => a + v, 0) / n;
     root.querySelector("#hist-summary").innerHTML = `
       <div class="card p-4"><div class="text-xs text-slate-400">Tiempo con el suelo en su punto</div><div class="text-2xl font-extrabold text-emerald-300">${Math.round(opt)} %</div></div>
-      <div class="card p-4"><div class="text-xs text-slate-400">Algo seco / muy seco</div><div class="text-2xl font-extrabold"><span class="text-amber-300">${Math.round(warn)} %</span> <span class="text-slate-600">/</span> <span class="text-red-300">${Math.round(crit)} %</span></div></div>
+      <div class="card p-4"><div class="text-xs text-slate-400">Tiempo seco</div><div class="text-2xl font-extrabold whitespace-nowrap"><span class="text-amber-300">${Math.round(warn)} %</span> <span class="text-slate-600 text-lg">/</span> <span class="text-red-300">${Math.round(crit)} %</span></div><div class="text-[11px] text-slate-500">algo seco / muy seco</div></div>
       <div class="card p-4"><div class="text-xs text-slate-400"><span class="simple-only">Sequedad media</span><span class="tech-only">ψm media · mín · máx</span></div><div class="text-2xl font-extrabold text-white">${U.num(avg)} <span class="text-sm text-slate-400">kPa</span></div><div class="text-[11px] text-slate-500 tech-only">${U.num(Math.min(...vals))} · ${U.num(Math.max(...vals))} kPa</div></div>
       <div class="card p-4"><div class="text-xs text-slate-400">Lluvia en el periodo</div><div class="text-2xl font-extrabold text-blue-300">${U.num(rain)} <span class="text-sm text-slate-400">mm</span></div></div>`;
   }

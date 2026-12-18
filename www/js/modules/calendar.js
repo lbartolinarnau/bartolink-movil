@@ -62,7 +62,7 @@ BL.calendarWidget = (function () {
     const t0 = new Date(month + "-15T12:00:00").toLocaleDateString("es-ES", { month: "long", year: "numeric" });
     const title = t0.charAt(0).toUpperCase() + t0.slice(1);
     root.innerHTML = `
-      <div class="${opts.compact ? "space-y-3" : "p-4 md:p-6 max-w-7xl mx-auto space-y-4"}">
+      <div class="${opts.compact ? "space-y-3" : "p-4 md:p-6 max-w-7xl mx-auto flex flex-col gap-4"}">
         <div class="${opts.compact ? "" : "card p-4 "}flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             ${opts.compact ? `<h2 class="text-base font-extrabold text-white flex items-center gap-2"><i class="fa-solid fa-calendar-days text-emerald-400"></i> ${U.esc(opts.title || "Calendario")}</h2>` : `<h1 class="text-lg font-extrabold text-white flex items-center gap-2"><i class="fa-solid fa-calendar-days text-emerald-400"></i> Calendario</h1>`}
@@ -79,7 +79,7 @@ BL.calendarWidget = (function () {
           </div>
         </div>
 
-        ${opts.compact ? '<div id="cal-summary" class="hidden"></div>' : '<div id="cal-summary" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>'}
+        ${opts.compact ? '<div id="cal-summary" class="hidden"></div>' : '<div id="cal-summary" class="grid grid-cols-2 md:grid-cols-4 gap-3 order-last md:order-none"></div>'}
 
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
           <div class="xl:col-span-2 ${opts.compact ? "rounded-2xl border border-slate-800 bg-[#FBF7F0]" : "card"} p-2 sm:p-3">

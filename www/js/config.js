@@ -20,7 +20,7 @@ window.BL = window.BL || {};
 
   BL.config = {
     APP_NAME: "BARTOLINK",
-    APP_VERSION: "0.6.0-demo",
+    APP_VERSION: "0.7.0-demo",
 
     API_MODE: params.get("api") || "demo",          // "demo" | "live"
     API_BASE_URL: params.get("apiUrl") ? params.get("apiUrl").replace(/\/$/, "") + "/api/v1" : defaultApi,

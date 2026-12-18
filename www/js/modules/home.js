@@ -93,18 +93,18 @@ BL.modules.home = (function () {
         <section class="lg:col-span-3 card overflow-hidden flex flex-col" aria-label="Avisos y alertas de riego">
           <div class="p-5 md:p-6 bg-gradient-to-br from-${tone}-950 to-transparent border-b border-slate-800">
             <div class="flex items-start gap-4">
-              <div class="w-16 h-16 rounded-2xl bg-${tone}-600 text-cream flex items-center justify-center flex-shrink-0 shadow-lg"><i class="fa-solid ${icon} text-3xl"></i></div>
+              <div class="w-12 h-12 md:w-16 md:h-16 rounded-2xl bg-${tone}-600 text-cream flex items-center justify-center flex-shrink-0 shadow-lg"><i class="fa-solid ${icon} text-2xl md:text-3xl"></i></div>
               <div class="flex-1 min-w-0">
                 <div class="text-xs uppercase tracking-wider text-slate-400 font-bold">¿Hay que regar hoy?</div>
-                <div class="text-2xl md:text-3xl font-extrabold text-white leading-tight">${irrigTitle}</div>
+                <div class="text-[1.4rem] md:text-3xl font-extrabold text-white leading-tight">${irrigTitle}</div>
                 <div class="text-sm md:text-base text-slate-300 mt-1">${irrigText}</div>
               </div>
             </div>
-            <div class="flex flex-wrap gap-2 mt-4">
-              ${parcels.length ? `<a href="#/mapa" class="btn btn-secondary btn-sm"><i class="fa-solid fa-map"></i> Ver en el mapa</a>
-              <a href="#/clima" class="btn btn-secondary btn-sm"><i class="fa-solid fa-faucet-drip"></i> Riego de la semana</a>
-              <button class="btn btn-primary btn-sm" data-ask="¿Tengo que regar hoy?"><i class="fa-solid fa-wand-magic-sparkles"></i> Preguntar al asistente</button>`
-              : `<a href="#/igp?alta=1" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Dar de alta mi primera parcela</a>`}
+            <div class="grid grid-cols-2 gap-2 mt-4 sm:flex sm:flex-wrap">
+              ${parcels.length ? `<a href="#/mapa" class="btn btn-secondary btn-sm justify-center"><i class="fa-solid fa-map"></i> Ver mapa</a>
+              <a href="#/clima" class="btn btn-secondary btn-sm justify-center"><i class="fa-solid fa-faucet-drip"></i> Riego semanal</a>
+              <button class="btn btn-primary btn-sm justify-center col-span-2" data-ask="¿Tengo que regar hoy?"><i class="fa-solid fa-wand-magic-sparkles"></i> Preguntar al asistente</button>`
+              : `<a href="#/mapa?alta=1" class="btn btn-primary col-span-2 justify-center"><i class="fa-solid fa-plus"></i> Dar de alta mi primera parcela</a>`}
             </div>
           </div>
 
@@ -118,7 +118,8 @@ BL.modules.home = (function () {
               </div>
             </div>
             ${alerts.length
-              ? `<div class="space-y-2 max-h-[26rem] overflow-y-auto pr-1">${alerts.map((a) => alertRow(a, simple)).join("")}</div>`
+              ? `<div class="space-y-2 md:max-h-[26rem] md:overflow-y-auto md:pr-1">${alerts.map((a, i) => i < 3 ? alertRow(a, simple) : `<div class="more-alert hidden md:block">${alertRow(a, simple)}</div>`).join("")}</div>
+                 ${alerts.length > 3 ? `<button data-more-alerts class="btn btn-secondary w-full justify-center md:hidden"><i class="fa-solid fa-chevron-down"></i> Ver los ${alerts.length} avisos</button>` : ""}`
               : `<div class="list-card flex items-center gap-3 text-slate-300"><i class="fa-solid fa-circle-check text-emerald-400 text-xl"></i> Todo en orden. No hay avisos.</div>`}
           </div>
         </section>
@@ -135,6 +136,8 @@ BL.modules.home = (function () {
 
     top.querySelectorAll("[data-ask]").forEach((b) => b.addEventListener("click", () => BL.modules.assistant.ask(b.dataset.ask)));
     top.querySelectorAll("[data-alert-sensor]").forEach((b) => b.addEventListener("click", () => BL.navigate("mapa", { sensor: b.dataset.alertSensor })));
+    const more = top.querySelector("[data-more-alerts]");
+    if (more) more.addEventListener("click", () => { top.querySelectorAll(".more-alert").forEach((x) => x.classList.remove("hidden")); more.remove(); });
   }
 
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }

@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process"; import crypto from "node:cryp
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = path.resolve(process.argv[2] || path.join(ROOT, "..", "frontend"));
 const OUT = path.join(ROOT, "www"); const NM = path.join(ROOT, "node_modules");
-const SKIP = new Set(["index_v0_original.html", "servir_demo.bat", "servir_demo.py", "__pycache__"]);
+const SKIP = new Set(["index_v0_original.html", "servir_demo.bat", "servir_demo.py", "__pycache__", "_prueba_movil"]);
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.cpSync(SRC, OUT, { recursive: true, filter: (p) => !SKIP.has(path.basename(p)) });
 const V = path.join(OUT, "vendor"); fs.mkdirSync(V, { recursive: true });
@@ -53,7 +53,9 @@ const rep = (re, s) => { if (!re.test(html)) throw new Error("No encontrado: " +
 rep(/\s*<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com">/, "");
 rep(/\s*<link rel="preconnect" href="https:\/\/fonts\.gstatic\.com" crossorigin>/, "");
 rep(/<link href="https:\/\/fonts\.googleapis\.com[^>]+>/, '<link rel="stylesheet" href="vendor/fonts.css">');
-rep(/<script src="https:\/\/cdn\.tailwindcss\.com"><\/script>/, '<link rel="stylesheet" href="vendor/tailwind.css">');
+// Tailwind (CDN) inyectaba sus estilos al final del <head>: se carga el último para respetar el mismo orden
+rep(/<script src="https:\/\/cdn\.tailwindcss\.com"><\/script>/, "");
+rep(/<\/head>/, '  <link rel="stylesheet" href="vendor/tailwind.css">\n</head>');
 rep(/<link rel="stylesheet" href="https:\/\/unpkg\.com\/leaflet@[^"]+">/, '<link rel="stylesheet" href="vendor/leaflet/leaflet.css">');
 rep(/<script src="https:\/\/unpkg\.com\/leaflet@[^"]+"><\/script>/, '<script src="vendor/leaflet/leaflet.js"></script>');
 rep(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/chart\.js[^"]+"><\/script>/, '<script src="vendor/chart.umd.js"></script>');

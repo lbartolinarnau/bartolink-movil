@@ -15,8 +15,8 @@
   <link rel="stylesheet" href="vendor/fonts.css">
 
   <!-- Librerías incluidas en la app (funciona sin conexión) -->
-  <link rel="stylesheet" href="vendor/tailwind.css">
-  <script src="js/theme.js?v=0.6.0"></script>
+  
+  <script src="js/theme.js?v=0.7.0"></script>
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="vendor/chart.umd.js"></script>
@@ -24,7 +24,8 @@
   <script src="vendor/qrcode.min.js"></script>
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
 
-  <link rel="stylesheet" href="css/app.css?v=0.6.0">
+  <link rel="stylesheet" href="css/app.css?v=0.7.0">
+  <link rel="stylesheet" href="vendor/tailwind.css">
 </head>
 <body class="h-full flex flex-col overflow-hidden mode-simple">
 
@@ -38,7 +39,7 @@
       <div class="min-w-0 flex flex-col gap-1">
         <div class="flex items-center gap-2">
           <img src="img/logo-wordmark.png" alt="BARTOLINK" class="brand-word">
-          <span id="api-mode-badge" class="chip !border-[#d9a043] !bg-[#d9a043]/20 !text-[#e3ba66] text-[10px] !py-0">DEMO</span>
+          <span id="api-mode-badge" class="hidden sm:inline-flex chip !border-[#d9a043] !bg-[#d9a043]/20 !text-[#e3ba66] text-[10px] !py-0">DEMO</span>
         </div>
         <div class="hdr-sub text-[10.5px] hidden sm:block truncate tracking-wide">Truficultura de precisión · IoT + IA</div>
       </div>
@@ -108,10 +109,8 @@
     <a href="#/inicio" data-nav="inicio"><i class="fa-solid fa-house"></i>Inicio</a>
     <a href="#/mapa" data-nav="mapa"><i class="fa-solid fa-map-location-dot"></i>Mapa</a>
     <a href="#/clima" data-nav="clima"><i class="fa-solid fa-cloud-sun-rain"></i>Clima</a>
-    <a href="#/historico" data-nav="historico"><i class="fa-solid fa-chart-line"></i>Datos</a>
-    <a href="#/calendario" data-nav="calendario"><i class="fa-solid fa-calendar-days"></i>Agenda</a>
     <a href="#/igp" data-nav="igp"><i class="fa-solid fa-award"></i>Cosecha</a>
-    <a href="#/cuaderno" data-nav="cuaderno"><i class="fa-solid fa-book"></i>Cuaderno</a>
+    <button type="button" id="nav-more" data-nav-group="historico calendario cuaderno" aria-haspopup="dialog"><i class="fa-solid fa-grip"></i>Más</button>
   </nav>
 
   <!-- Botón flotante del asistente -->
@@ -159,25 +158,25 @@
   <div id="print-area"></div>
 
   <!-- ==================== CÓDIGO DE LA APLICACIÓN ==================== -->
-  <script src="js/config.js?v=0.6.0"></script>
-  <script src="js/core/utils.js?v=0.6.0"></script>
-  <script src="js/core/auth.js?v=0.6.0"></script>
-  <script src="js/core/agronomy.js?v=0.6.0"></script>
-  <script src="js/core/sigpac.js?v=0.6.0"></script>
-  <script src="js/core/mock-server.js?v=0.6.0"></script>
-  <script src="js/core/api.js?v=0.6.0"></script>
-  <script src="js/core/store.js?v=0.6.0"></script>
-  <script src="js/modules/home.js?v=0.6.0"></script>
-  <script src="js/modules/map.js?v=0.6.0"></script>
-  <script src="js/modules/climate.js?v=0.6.0"></script>
-  <script src="js/modules/history.js?v=0.6.0"></script>
-  <script src="js/modules/sales.js?v=0.6.0"></script>
-  <script src="js/modules/igp.js?v=0.6.0"></script>
-  <script src="js/modules/calendar.js?v=0.6.0"></script>
-  <script src="js/modules/notebook.js?v=0.6.0"></script>
-  <script src="js/modules/assistant.js?v=0.6.0"></script>
-  <script src="js/modules/auth.js?v=0.6.0"></script>
-  <script src="js/app.js?v=0.6.0"></script>
+  <script src="js/config.js?v=0.7.0"></script>
+  <script src="js/core/utils.js?v=0.7.0"></script>
+  <script src="js/core/auth.js?v=0.7.0"></script>
+  <script src="js/core/agronomy.js?v=0.7.0"></script>
+  <script src="js/core/sigpac.js?v=0.7.0"></script>
+  <script src="js/core/mock-server.js?v=0.7.0"></script>
+  <script src="js/core/api.js?v=0.7.0"></script>
+  <script src="js/core/store.js?v=0.7.0"></script>
+  <script src="js/modules/home.js?v=0.7.0"></script>
+  <script src="js/modules/map.js?v=0.7.0"></script>
+  <script src="js/modules/climate.js?v=0.7.0"></script>
+  <script src="js/modules/history.js?v=0.7.0"></script>
+  <script src="js/modules/sales.js?v=0.7.0"></script>
+  <script src="js/modules/igp.js?v=0.7.0"></script>
+  <script src="js/modules/calendar.js?v=0.7.0"></script>
+  <script src="js/modules/notebook.js?v=0.7.0"></script>
+  <script src="js/modules/assistant.js?v=0.7.0"></script>
+  <script src="js/modules/auth.js?v=0.7.0"></script>
+  <script src="js/app.js?v=0.7.0"></script>
 <script>
   // PWA: service worker (no se usa dentro del APK, que ya lleva los ficheros)
   if ("serviceWorker" in navigator && location.protocol === "https:" && !window.Capacitor) {

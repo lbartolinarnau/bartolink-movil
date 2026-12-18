@@ -51,21 +51,30 @@ BL.salesUI = (function () {
       </div>
       ${empty ? `<div class="card p-8 text-center text-slate-400"><i class="fa-solid fa-chart-column text-3xl text-slate-600 mb-2"></i><div>Todavía no hay cosechas ni ventas en la campaña ${U.esc(season)}.</div></div>` : `
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div class="card p-4"><h3 class="font-bold text-white text-sm mb-1">Recolección por semana</h3><div class="text-xs text-slate-400 mb-2">Kilos recogidos cada semana de la campaña</div><div class="h-64 relative"><canvas id="ch-weekly"></canvas></div></div>
-        <div class="card p-4"><h3 class="font-bold text-white text-sm mb-1">Ventas por mes</h3><div class="text-xs text-slate-400 mb-2">Ingresos (barras) y kilos vendidos (línea)</div><div class="h-64 relative"><canvas id="ch-monthly"></canvas></div></div>
-        <div class="card p-4"><h3 class="font-bold text-white text-sm mb-1">Cosechado, vendido y en stock por categoría</h3><div class="text-xs text-slate-400 mb-2">Kilos</div><div class="h-64 relative"><canvas id="ch-cat"></canvas></div></div>
-        <div class="card p-4"><h3 class="font-bold text-white text-sm mb-1">Precio medio de venta por categoría</h3><div class="text-xs text-slate-400 mb-2">€/kg</div><div class="h-64 relative"><canvas id="ch-price"></canvas></div></div>
+        <div class="card p-4"><h3 class="font-bold text-white text-sm mb-1">Recolección por semana</h3><div class="text-xs text-slate-400 mb-2">Kilos recogidos cada semana de la campaña</div><div class="h-56 md:h-64 relative"><canvas id="ch-weekly"></canvas></div></div>
+        <div class="card p-4"><h3 class="font-bold text-white text-sm mb-1">Ventas por mes</h3><div class="text-xs text-slate-400 mb-2">Ingresos (barras) y kilos vendidos (línea)</div><div class="h-56 md:h-64 relative"><canvas id="ch-monthly"></canvas></div></div>
+        <div class="card p-4"><h3 class="font-bold text-white text-sm mb-1">Cosechado, vendido y en stock por categoría</h3><div class="text-xs text-slate-400 mb-2">Kilos</div><div class="h-56 md:h-64 relative"><canvas id="ch-cat"></canvas></div></div>
+        <div class="card p-4"><h3 class="font-bold text-white text-sm mb-1">Precio medio de venta por categoría</h3><div class="text-xs text-slate-400 mb-2">€/kg</div><div class="h-56 md:h-64 relative"><canvas id="ch-price"></canvas></div></div>
       </div>
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="card p-4 space-y-2">
           <h3 class="font-bold text-white text-sm">Compradores</h3>
-          ${r.buyers.length ? `<div class="overflow-x-auto"><table class="table"><thead><tr><th>Comprador</th><th class="text-right">Kg</th><th class="text-right">Ingresos</th><th class="text-right">€/kg</th><th class="text-right">Pendiente</th></tr></thead><tbody>
+          ${r.buyers.length ? `<div class="md:hidden space-y-2">${r.buyers.map((b) => `<div class="list-card">
+              <div class="flex justify-between items-start gap-2"><b class="text-white">${U.esc(b.buyer_name)}</b><b class="text-emerald-300 whitespace-nowrap">${eur(b.revenue_eur, 0)}</b></div>
+              <div class="text-xs text-slate-400">${U.esc(A.buyerTypeLabel(b.buyer_type))} · ${b.sales} ventas · ${U.num(b.kg, 2)} kg · ${U.num(b.revenue_eur / b.kg, 0)} €/kg</div>
+              ${b.pending_eur ? `<div class="text-xs text-red-300 font-semibold mt-0.5">Pendiente de cobro: ${eur(b.pending_eur, 0)}</div>` : ""}
+            </div>`).join("")}</div>
+          <div class="hidden md:block overflow-x-auto"><table class="table"><thead><tr><th>Comprador</th><th class="text-right">Kg</th><th class="text-right">Ingresos</th><th class="text-right">€/kg</th><th class="text-right">Pendiente</th></tr></thead><tbody>
             ${r.buyers.map((b) => `<tr><td><b class="text-white">${U.esc(b.buyer_name)}</b><div class="text-[11px] text-slate-500">${U.esc(A.buyerTypeLabel(b.buyer_type))} · ${b.sales} ventas</div></td><td class="text-right">${U.num(b.kg, 2)}</td><td class="text-right font-semibold text-emerald-300">${eur(b.revenue_eur, 0)}</td><td class="text-right">${U.num(b.revenue_eur / b.kg, 0)}</td><td class="text-right ${b.pending_eur ? "text-red-300" : "text-slate-500"}">${b.pending_eur ? eur(b.pending_eur, 0) : "—"}</td></tr>`).join("")}
           </tbody></table></div>` : '<div class="text-sm text-slate-400">Sin ventas en esta campaña.</div>'}
         </div>
         <div class="card p-4 space-y-2">
           <h3 class="font-bold text-white text-sm">Producción por parcela</h3>
-          ${r.by_parcel.length ? `<div class="overflow-x-auto"><table class="table"><thead><tr><th>Parcela</th><th class="text-right">Kg</th><th class="text-right">Superficie</th><th class="text-right">Kg/ha</th></tr></thead><tbody>
+          ${r.by_parcel.length ? `<div class="md:hidden space-y-2">${r.by_parcel.map((p) => `<div class="list-card flex justify-between items-center gap-2">
+              <div class="min-w-0"><b class="text-white">${U.esc(p.parcel_name)}</b><div class="text-xs text-slate-400">${U.num(p.kg, 2)} kg · ${U.num(p.area_ha, 2)} ha</div></div>
+              <div class="text-right flex-shrink-0"><div class="font-bold text-amber-300">${p.kg_per_ha !== null ? U.num(p.kg_per_ha, 2) : "–"}</div><div class="text-xs text-slate-400">kg/ha</div></div>
+            </div>`).join("")}</div>
+          <div class="hidden md:block overflow-x-auto"><table class="table"><thead><tr><th>Parcela</th><th class="text-right">Kg</th><th class="text-right">Superficie</th><th class="text-right">Kg/ha</th></tr></thead><tbody>
             ${r.by_parcel.map((p) => `<tr><td><b class="text-white">${U.esc(p.parcel_name)}</b></td><td class="text-right">${U.num(p.kg, 2)}</td><td class="text-right">${U.num(p.area_ha, 2)} ha</td><td class="text-right font-semibold text-amber-300">${p.kg_per_ha !== null ? U.num(p.kg_per_ha, 2) : "–"}</td></tr>`).join("")}
           </tbody></table></div>` : '<div class="text-sm text-slate-400">Sin cosechas en esta campaña.</div>'}
         </div>
@@ -161,12 +170,12 @@ BL.salesUI = (function () {
     };
 
     host.innerHTML = `
-      <div class="card p-4 flex flex-col md:flex-row gap-2 md:items-end">
-        <div class="flex-1"><label class="label">Buscar</label><input id="sl-q" class="input" placeholder="Comprador, factura…" value="${U.esc(filters.q)}"></div>
-        <div><label class="label">Cobro</label><select id="sl-status" class="select"><option value="">Todas</option><option value="PAGADA" ${filters.status === "PAGADA" ? "selected" : ""}>Cobradas</option><option value="PENDIENTE" ${filters.status === "PENDIENTE" ? "selected" : ""}>Pendientes</option></select></div>
-        <div class="flex gap-2">
-          <button id="sl-csv" class="btn btn-secondary"><i class="fa-solid fa-file-csv"></i> Excel</button>
-          <button id="sl-pdf" class="btn btn-secondary"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+      <div class="card p-4 grid grid-cols-2 gap-2 md:flex md:flex-row md:items-end">
+        <div class="col-span-2 md:flex-1"><label class="label">Buscar</label><input id="sl-q" class="input" placeholder="Comprador, factura…" value="${U.esc(filters.q)}"></div>
+        <div class="min-w-0"><label class="label">Cobro</label><select id="sl-status" class="select"><option value="">Todas</option><option value="PAGADA" ${filters.status === "PAGADA" ? "selected" : ""}>Cobradas</option><option value="PENDIENTE" ${filters.status === "PENDIENTE" ? "selected" : ""}>Pendientes</option></select></div>
+        <div class="flex gap-2 self-end min-w-0">
+          <button id="sl-csv" class="btn btn-secondary flex-1 justify-center !px-2" title="Descargar en Excel"><i class="fa-solid fa-file-csv"></i> <span class="xs-hide">Excel</span></button>
+          <button id="sl-pdf" class="btn btn-secondary flex-1 justify-center !px-2" title="Descargar en PDF"><i class="fa-solid fa-file-pdf"></i> <span class="xs-hide">PDF</span></button>
         </div>
       </div>
       <div id="sl-list"></div>`;

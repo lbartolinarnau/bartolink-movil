@@ -15,7 +15,6 @@ BL.modules.igp = (function () {
     ["resumen", "fa-chart-column", "Resumen"],
     ["cosechas", "fa-basket-shopping", "Cosechas"],
     ["ventas", "fa-receipt", "Ventas"],
-    ["parcelas", "fa-map-location-dot", "Parcelas IGP"],
   ];
 
   const MUNICIPALITIES = [
@@ -38,14 +37,14 @@ BL.modules.igp = (function () {
     await S.ensureLoaded();
     season = season || A.seasonOf(U.todayISODate());
     if (params.tab && TABS.some(([id]) => id === params.tab)) tab = params.tab;
-    if (params.alta) tab = "parcelas";
+    // El alta y la gestión de parcelas viven ahora en Mapa
+    if (params.alta || params.tab === "parcelas") { location.hash = "#/mapa?alta=1"; return; }
     await load();
     if (params.nuevo) openHarvestForm({ parcel_id: params.parcela });
     else if (params.venta) BL.salesUI.openSaleForm();
-    else if (params.alta) openParcelForm();
     else if (params.lote) openPassport(params.lote);
     // Limpia los parámetros para que al volver no se reabra el formulario
-    if (params.nuevo || params.alta || params.lote || params.venta || params.tab) history.replaceState(null, "", "#/igp");
+    if (params.nuevo || params.lote || params.venta || params.tab) history.replaceState(null, "", "#/igp");
   }
 
   async function load() {
@@ -61,20 +60,23 @@ BL.modules.igp = (function () {
     if (!root) return;
     root.innerHTML = `
       <div class="p-4 md:p-6 max-w-6xl mx-auto space-y-4">
-        <div class="card p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div>
-            <h1 class="text-lg font-extrabold text-white flex items-center gap-2"><i class="fa-solid fa-award text-amber-400"></i> Cosecha y ventas</h1>
-            <p class="text-xs text-slate-400">Recolección con trazabilidad IGP, ventas de trufa y estadísticas de cada campaña</p>
+        <div class="card p-4 space-y-3 lg:space-y-0 lg:flex lg:items-center lg:justify-between lg:gap-3">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h1 class="text-lg font-extrabold text-white flex items-center gap-2"><i class="fa-solid fa-award text-amber-400"></i> Cosecha y ventas</h1>
+              <p class="text-xs text-slate-400 hidden sm:block">Recolección con trazabilidad IGP, ventas de trufa y estadísticas de cada campaña</p>
+            </div>
+            <select id="igp-season" class="select !w-auto !py-2 !text-sm flex-shrink-0 lg:hidden" aria-label="Campaña">${data.seasons.map((s) => `<option value="${s}" ${s === season ? "selected" : ""}>${s}</option>`).join("")}</select>
           </div>
-          <div class="flex flex-wrap gap-2">
-            <select id="igp-season" class="select !w-auto" aria-label="Campaña">${data.seasons.map((s) => `<option value="${s}" ${s === season ? "selected" : ""}>Campaña ${s}</option>`).join("")}</select>
-            <button id="igp-new" class="btn btn-amber"><i class="fa-solid fa-basket-shopping"></i> Registrar cosecha</button>
-            <button id="igp-sale" class="btn btn-primary"><i class="fa-solid fa-receipt"></i> Registrar venta</button>
+          <div class="grid grid-cols-2 gap-2 lg:flex lg:flex-shrink-0">
+            <select id="igp-season-lg" class="select !w-auto hidden lg:block" aria-label="Campaña">${data.seasons.map((s) => `<option value="${s}" ${s === season ? "selected" : ""}>Campaña ${s}</option>`).join("")}</select>
+            <button id="igp-new" class="btn btn-amber justify-center"><i class="fa-solid fa-plus"></i> <span class="sm:hidden">Cosecha</span><span class="hidden sm:inline">Registrar cosecha</span></button>
+            <button id="igp-sale" class="btn btn-primary justify-center"><i class="fa-solid fa-plus"></i> <span class="sm:hidden">Venta</span><span class="hidden sm:inline">Registrar venta</span></button>
           </div>
         </div>
 
-        <div class="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-800" role="tablist" style="scrollbar-width:none">
-          ${TABS.map(([id, icon, label]) => `<button data-tab="${id}" role="tab" class="px-4 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 -mb-px transition ${tab === id ? "border-emerald-500 text-white" : "border-transparent text-slate-400 hover:text-white"}"><i class="fa-solid ${icon} mr-1.5"></i>${label}</button>`).join("")}
+        <div class="tabs-seg" role="tablist" aria-label="Secciones de cosecha y ventas">
+          ${TABS.map(([id, icon, label]) => `<button data-tab="${id}" role="tab" aria-selected="${tab === id}" class="${tab === id ? "active" : ""}"><i class="fa-solid ${icon}"></i><span>${label}</span></button>`).join("")}
         </div>
 
         <div id="igp-tab" class="space-y-4"></div>
@@ -82,16 +84,16 @@ BL.modules.igp = (function () {
         <div class="text-[11px] text-slate-500 text-center">Las categorías, la campaña y los requisitos (canifado, tapado del hoyo) siguen el prototipo y deben validarse con el pliego de condiciones vigente de la IGP.</div>
       </div>`;
 
-    root.querySelector("#igp-season").addEventListener("change", (e) => { season = e.target.value; renderTab(); });
+    ["#igp-season", "#igp-season-lg"].forEach((sel) => root.querySelector(sel).addEventListener("change", (e) => {
+      season = e.target.value;
+      ["#igp-season", "#igp-season-lg"].forEach((o) => { root.querySelector(o).value = season; });
+      renderTab();
+    }));
     root.querySelector("#igp-new").addEventListener("click", () => openHarvestForm());
     root.querySelector("#igp-sale").addEventListener("click", () => BL.salesUI.openSaleForm());
     root.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
       tab = b.dataset.tab;
-      root.querySelectorAll("[data-tab]").forEach((x) => {
-        const on = x === b;
-        x.classList.toggle("border-emerald-500", on); x.classList.toggle("text-white", on);
-        x.classList.toggle("border-transparent", !on); x.classList.toggle("text-slate-400", !on);
-      });
+      root.querySelectorAll("[data-tab]").forEach((x) => { x.classList.toggle("active", x === b); x.setAttribute("aria-selected", x === b); });
       renderTab();
     }));
     renderTab();
@@ -102,7 +104,6 @@ BL.modules.igp = (function () {
     BL.salesUI.destroyCharts();
     if (tab === "resumen") return BL.salesUI.renderSummary(host, season);
     if (tab === "ventas") return BL.salesUI.renderSales(host, season);
-    if (tab === "parcelas") return renderParcels(host);
     return renderHarvests(host);
   }
 
@@ -158,36 +159,6 @@ BL.modules.igp = (function () {
     host.querySelector("#igp-report").addEventListener("click", () => openAnnualReport(season));
     host.querySelectorAll("[data-new]").forEach((b) => b.addEventListener("click", () => openHarvestForm()));
     host.querySelectorAll("[data-lot]").forEach((b) => b.addEventListener("click", () => openPassport(b.dataset.lot)));
-  }
-
-  function renderParcels(host) {
-    const igpParcels = S.state.parcels.filter((p) => p.is_igp);
-    host.innerHTML = `
-        <div class="card p-4 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="font-bold text-white">Parcelas registradas <span class="text-slate-500 font-normal text-sm">· ${igpParcels.length} de ${S.state.parcels.length} inscritas en la IGP</span></h2>
-            <div class="flex gap-2">
-              <button class="btn btn-sm btn-secondary" id="igp-report2"><i class="fa-solid fa-file-export"></i> Declaración anual</button>
-              <button class="btn btn-sm btn-primary" data-addparcel><i class="fa-solid fa-plus"></i> Alta de parcela</button>
-            </div>
-          </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
-            ${S.state.parcels.map((p) => `<div class="list-card">
-              <div class="flex justify-between items-start gap-2">
-                <div><div class="font-bold text-white">${U.esc(p.name)}</div><div class="text-xs text-slate-400">${U.esc(p.municipality)} · <span class="font-mono">Pol. ${p.sigpac.polygon} - Parc. ${p.sigpac.parcel}</span></div></div>
-                ${p.is_igp ? '<span class="chip border-amber-700/70 bg-amber-950/70 text-amber-300">IGP</span>' : '<span class="chip border-slate-700 text-slate-400">No IGP</span>'}
-              </div>
-              <div class="text-xs text-slate-400 mt-1">${U.num(p.area_ha, 2)} ha · <i>${U.esc(p.host_species)}</i>${p.season_kg ? ` · ${U.num(p.season_kg, 2)} kg esta campaña` : ""}${p.sigpac.recintos && p.sigpac.recintos.length ? ` · <span class="text-cyan-300">${p.sigpac.recintos.length} recinto(s) SIGPAC</span>` : ""}</div>
-              <div class="flex gap-2 mt-2">
-                <a href="#/mapa?parcela=${encodeURIComponent(p.id)}" class="btn btn-sm btn-ghost"><i class="fa-solid fa-map"></i> Mapa</a>
-                ${!p.sensor_count ? `<button data-delparcel="${U.esc(p.id)}" class="btn btn-sm btn-ghost text-red-300"><i class="fa-solid fa-trash"></i> Borrar</button>` : ""}
-              </div>
-            </div>`).join("")}
-          </div>
-        </div>`;
-    host.querySelectorAll("[data-addparcel]").forEach((b) => b.addEventListener("click", () => openParcelForm()));
-    host.querySelector("#igp-report2").addEventListener("click", () => openAnnualReport(season));
-    host.querySelectorAll("[data-delparcel]").forEach((b) => b.addEventListener("click", () => deleteParcel(b.dataset.delparcel)));
   }
 
   function parcelName(id) {
@@ -682,7 +653,7 @@ BL.modules.igp = (function () {
       await BL.api.deleteParcel(id);
       U.toast("Parcela borrada", "success");
       await S.refreshParcels();
-      render();
+      if (visible()) render();
     } catch (e) { U.toast(e.message, "error", 6000); }
   }
 
@@ -744,5 +715,5 @@ BL.modules.igp = (function () {
     U.exportPDF(html, `Declaracion_produccion_${rep.season.replace("/", "-")}.pdf`, "landscape");
   }
 
-  return { init, show, openParcelForm, openHarvestForm };
+  return { init, show, openParcelForm, openHarvestForm, deleteParcel, openAnnualReport };
 })();

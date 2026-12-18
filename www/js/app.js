@@ -29,6 +29,7 @@ window.BL = window.BL || {};
     const { view, params } = parseHash();
     document.querySelectorAll("section.view").forEach((s) => s.classList.toggle("hidden", s.dataset.view !== view));
     document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === view));
+    document.querySelectorAll("[data-nav-group]").forEach((a) => a.classList.toggle("active", a.dataset.navGroup.split(" ").includes(view)));
     const el = document.querySelector(`section[data-view="${view}"]`);
     const mod = MODULES[view];
     try {
@@ -49,6 +50,37 @@ window.BL = window.BL || {};
       <div class="text-sm text-slate-400">${U.esc(e.message || e)}</div>
       <button class="btn btn-secondary" onclick="location.reload()"><i class="fa-solid fa-rotate"></i> Reintentar</button></div></div>`;
   }
+
+  // ---------------- Menú "Más" (móvil) ----------------
+  function openMoreMenu() {
+    const items = [
+      ["calendario", "fa-calendar-days", "Agenda", "Calendario de labores, lluvia, cosechas y ventas", "text-blue-400"],
+      ["cuaderno", "fa-book", "Cuaderno de campo", "Anota labores, riegos, tratamientos y lluvia", "text-emerald-400"],
+      ["historico", "fa-chart-line", "Histórico de datos", "Cómo ha evolucionado el suelo en cada sensor", "text-cyan-400"],
+    ];
+    const m = U.openModal({
+      title: "Más opciones",
+      icon: "fa-grip",
+      body: `<div class="grid grid-cols-1 gap-2">
+        ${items.map(([v, ic, t, d, c]) => `<a href="#/${v}" data-more class="list-card flex items-center gap-3 hover:border-emerald-700/60">
+          <span class="w-11 h-11 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center flex-shrink-0"><i class="fa-solid ${ic} ${c} text-lg"></i></span>
+          <span class="min-w-0 flex-1"><span class="block font-bold text-white">${t}</span><span class="block text-xs text-slate-400">${d}</span></span>
+          <i class="fa-solid fa-chevron-right text-slate-600"></i></a>`).join("")}
+        <button data-more-ai class="list-card flex items-center gap-3 text-left hover:border-emerald-700/60">
+          <span class="w-11 h-11 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-wand-magic-sparkles text-violet-400 text-lg"></i></span>
+          <span class="min-w-0 flex-1"><span class="block font-bold text-white">Asistente IA</span><span class="block text-xs text-slate-400">Pregunta, dicta labores o manda una foto</span></span>
+          <i class="fa-solid fa-chevron-right text-slate-600"></i></button>
+        <button data-more-account class="list-card flex items-center gap-3 text-left hover:border-emerald-700/60">
+          <span class="w-11 h-11 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-user text-amber-400 text-lg"></i></span>
+          <span class="min-w-0 flex-1"><span class="block font-bold text-white">Mi cuenta y ajustes</span><span class="block text-xs text-slate-400">Tus datos, la demo y cerrar sesión</span></span>
+          <i class="fa-solid fa-chevron-right text-slate-600"></i></button>
+      </div>`,
+    });
+    m.querySelectorAll("[data-more]").forEach((a) => a.addEventListener("click", () => U.closeModal()));
+    m.querySelector("[data-more-ai]").addEventListener("click", () => { U.closeModal(); BL.modules.assistant.open && BL.modules.assistant.open(); });
+    m.querySelector("[data-more-account]").addEventListener("click", () => { U.closeModal(); openAccount(); });
+  }
+  document.addEventListener("click", (e) => { if (e.target.closest("#nav-more")) openMoreMenu(); });
 
   BL.navigate = function (view, params) {
     const qs = params ? "?" + new URLSearchParams(params).toString() : "";

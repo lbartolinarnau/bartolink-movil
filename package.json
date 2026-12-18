@@ -1,6 +1,6 @@
 {
   "name": "bartolink-movil",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "BARTOLINK para móvil: PWA (iPhone/Android) y APK Android con Capacitor",
   "scripts": {
     "build:www": "node scripts/build-www.mjs",

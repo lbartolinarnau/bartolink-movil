@@ -55,27 +55,35 @@ BL.modules.notebook = (function () {
         <div class="card p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h1 class="text-lg font-extrabold text-white flex items-center gap-2"><i class="fa-solid fa-book text-cyan-400"></i> Cuaderno de campo</h1>
-            <p class="text-xs text-slate-400">Todas las labores de tus parcelas: riegos, tratamientos, nidos, recolección…</p>
+            <p class="text-xs text-slate-400 hidden sm:block">Todas las labores de tus parcelas: riegos, tratamientos, nidos, recolección…</p>
           </div>
-          <div class="flex flex-wrap gap-2">
-            <button id="nb-new" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Nueva anotación</button>
-            <button id="nb-pdf" class="btn btn-secondary"><i class="fa-solid fa-file-pdf"></i> PDF</button>
-            <button id="nb-csv" class="btn btn-secondary"><i class="fa-solid fa-file-csv"></i> Excel</button>
+          <div class="grid grid-cols-2 gap-2 md:flex">
+            <button id="nb-new" class="btn btn-primary col-span-2 justify-center"><i class="fa-solid fa-plus"></i> Nueva anotación</button>
+            <button id="nb-pdf" class="btn btn-secondary justify-center"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+            <button id="nb-csv" class="btn btn-secondary justify-center"><i class="fa-solid fa-file-csv"></i> Excel</button>
           </div>
         </div>
 
         <div class="card p-4 grid grid-cols-2 md:grid-cols-5 gap-2">
-          <div class="col-span-2 md:col-span-1"><label class="label">Buscar</label><input id="f-q" class="input" placeholder="Producto, detalle…" value="${U.esc(filters.q)}"></div>
-          <div><label class="label">Parcela</label><select id="f-parcel" class="select"><option value="">Todas</option>${S.state.parcels.map((p) => `<option value="${U.esc(p.id)}" ${filters.parcel === p.id ? "selected" : ""}>${U.esc(p.name)}</option>`).join("")}</select></div>
-          <div><label class="label">Tipo de labor</label><select id="f-type" class="select"><option value="">Todas</option>${A.LABOR_TYPES.map((t) => `<option value="${t.id}" ${filters.type === t.id ? "selected" : ""}>${U.esc(t.label)}</option>`).join("")}</select></div>
-          <div><label class="label">Desde</label><input id="f-from" type="date" class="input" value="${filters.from}"></div>
-          <div><label class="label">Hasta</label><input id="f-to" type="date" class="input" value="${filters.to}"></div>
+          <div class="col-span-2 md:col-span-1 flex items-end gap-2">
+            <div class="flex-1"><label class="label">Buscar</label><input id="f-q" class="input" placeholder="Producto, detalle…" value="${U.esc(filters.q)}"></div>
+            <button id="f-more" type="button" class="btn btn-secondary md:hidden flex-shrink-0" aria-expanded="false"><i class="fa-solid fa-sliders"></i> Filtros${filters.parcel || filters.type || filters.from || filters.to ? ' <span class="w-2 h-2 rounded-full bg-amber-500"></span>' : ""}</button>
+          </div>
+          <div class="nb-extra hidden md:block"><label class="label">Parcela</label><select id="f-parcel" class="select"><option value="">Todas</option>${S.state.parcels.map((p) => `<option value="${U.esc(p.id)}" ${filters.parcel === p.id ? "selected" : ""}>${U.esc(p.name)}</option>`).join("")}</select></div>
+          <div class="nb-extra hidden md:block"><label class="label">Tipo de labor</label><select id="f-type" class="select"><option value="">Todas</option>${A.LABOR_TYPES.map((t) => `<option value="${t.id}" ${filters.type === t.id ? "selected" : ""}>${U.esc(t.label)}</option>`).join("")}</select></div>
+          <div class="nb-extra hidden md:block"><label class="label">Desde</label><input id="f-from" type="date" class="input" value="${filters.from}"></div>
+          <div class="nb-extra hidden md:block"><label class="label">Hasta</label><input id="f-to" type="date" class="input" value="${filters.to}"></div>
         </div>
 
         <div id="nb-list"></div>
       </div>`;
 
     root.querySelector("#nb-new").addEventListener("click", () => openEntryForm({ parcel_id: filters.parcel }));
+    root.querySelector("#f-more").addEventListener("click", (e) => {
+      const open = e.currentTarget.getAttribute("aria-expanded") !== "true";
+      e.currentTarget.setAttribute("aria-expanded", open);
+      root.querySelectorAll(".nb-extra").forEach((x) => x.classList.toggle("hidden", !open));
+    });
     root.querySelector("#nb-pdf").addEventListener("click", exportPDF);
     root.querySelector("#nb-csv").addEventListener("click", exportCSV);
     const bind = (id, key, evt) => root.querySelector(id).addEventListener(evt || "change", (e) => { filters[key] = e.target.value; renderList(); });

@@ -105,6 +105,10 @@ BL.modules.map = (function () {
     if (params.sensor) selectSensor(params.sensor, true);
     else if (params.parcela) selectParcel(params.parcela, true);
     else renderPanel();
+    if (params.alta) {
+      history.replaceState(null, "", "#/mapa");
+      BL.modules.igp.openParcelForm();
+    }
   }
 
   // ---------------- Capas ----------------
@@ -277,22 +281,27 @@ BL.modules.map = (function () {
   function renderList() {
     const parcels = S.state.parcels;
     panel.innerHTML = `
-      <div class="flex items-center justify-between">
-        <h2 class="font-bold text-white">Parcelas <span class="text-slate-500 font-normal text-sm">(${parcels.length})</span></h2>
-        <a href="#/igp?alta=1" class="btn btn-sm btn-secondary"><i class="fa-solid fa-plus"></i> Añadir</a>
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h2 class="font-bold text-white">Mis parcelas <span class="text-slate-500 font-normal text-sm">(${parcels.length})</span></h2>
+          <div class="text-xs text-slate-400">${parcels.filter((p) => p.is_igp).length} inscrita(s) en la IGP Trufa Negra de Teruel</div>
+        </div>
+        <button data-addparcel class="btn btn-sm btn-primary flex-shrink-0"><i class="fa-solid fa-plus"></i> Alta de parcela</button>
       </div>
-      <div class="text-xs text-slate-400 -mt-2">Toca una parcela o un sensor en el mapa para ver el detalle.</div>
+      ${parcels.length ? `<div class="text-xs text-slate-400">Toca una parcela de la lista o del mapa para ver su detalle.</div>` : `<button data-addparcel class="w-full list-card text-left border-dashed !border-emerald-600/60">
+        <div class="font-bold text-white"><i class="fa-solid fa-map-location-dot text-emerald-400 mr-1"></i> Da de alta tu primera parcela</div>
+        <div class="text-xs text-slate-400 mt-1">Tócala en el mapa del SIGPAC, búscala por polígono y parcela o dibújala.</div>
+      </button>`}
       <div class="space-y-2">
         ${parcels.map((p) => {
           const ss = S.sensorsOf(p.id);
           return `<button data-parcel="${U.esc(p.id)}" class="w-full text-left list-card hover:border-emerald-700/60 transition">
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <div class="font-bold text-white">${U.esc(p.name)} ${p.is_igp ? '<span class="chip border-amber-700/70 bg-amber-950/70 text-amber-300 ml-1">IGP</span>' : ""}</div>
-                <div class="text-xs text-slate-400">${U.esc(p.municipality)} · <span class="font-mono">Pol. ${p.sigpac.polygon} - Parc. ${p.sigpac.parcel}</span></div>
-              </div>
-              ${statusChip(p.status)}
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-bold text-white text-base min-w-0 truncate">${U.esc(p.name)}</div>
+              ${p.is_igp ? '<span class="chip border-amber-700/70 bg-amber-950/70 text-amber-300 flex-shrink-0">IGP</span>' : '<span class="chip border-slate-700 text-slate-400 flex-shrink-0">No IGP</span>'}
             </div>
+            <div class="text-xs text-slate-400">${U.esc(p.municipality)} · Polígono ${p.sigpac.polygon} · Parcela ${p.sigpac.parcel}</div>
+            <div class="mt-2">${statusChip(p.status)}</div>
             <div class="flex gap-1.5 mt-2 flex-wrap">${ss.map((s) => `<span class="text-[11px] px-1.5 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-slate-300"><span class="inline-block w-2 h-2 rounded-full mr-1" style="background:${A.STATUS[s.status].color}"></span>${U.esc(s.sector_id)}</span>`).join("") || '<span class="text-[11px] text-slate-500">Sin sensores instalados</span>'}</div>
             ${p.stats ? `<div class="tech-only mt-2 grid grid-cols-2 gap-2 text-[11px]">
               <div class="text-slate-400">Huella hídrica <b class="text-cyan-300 font-mono">${p.stats.water_footprint_l_per_kg} L/kg</b></div>
@@ -307,6 +316,7 @@ BL.modules.map = (function () {
         Temperatura de suelo a 10 cm &gt; ${A.THRESHOLDS.temp_soil_max_summer} °C y humedad a 20 cm &lt; ${A.THRESHOLDS.moisture_20cm_min} % generan aviso.
       </div>`;
     panel.querySelectorAll("[data-parcel]").forEach((b) => b.addEventListener("click", () => selectParcel(b.dataset.parcel, true)));
+    panel.querySelectorAll("[data-addparcel]").forEach((b) => b.addEventListener("click", () => BL.modules.igp.openParcelForm()));
   }
 
   function backBtn() {
@@ -362,8 +372,17 @@ BL.modules.map = (function () {
         <a href="#/cuaderno?nuevo=1&parcela=${encodeURIComponent(p.id)}" class="btn btn-secondary btn-sm"><i class="fa-solid fa-pen"></i> Anotar labor</a>
         <a href="#/clima?parcela=${encodeURIComponent(p.id)}" class="btn btn-secondary btn-sm"><i class="fa-solid fa-cloud-sun"></i> Tiempo aquí</a>
         <button data-ask class="btn btn-secondary btn-sm"><i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i> Preguntar</button>
+      </div>
+      <div class="flex justify-end pt-1">
+        ${ss.length ? `<span class="text-xs text-slate-500">Para borrar esta parcela, retira antes sus sensores.</span>`
+          : `<button data-delparcel class="btn btn-sm btn-ghost text-red-300"><i class="fa-solid fa-trash"></i> Borrar parcela</button>`}
       </div>`;
     wirePanel();
+    const del = panel.querySelector("[data-delparcel]");
+    if (del) del.addEventListener("click", async () => {
+      await BL.modules.igp.deleteParcel(p.id);
+      if (!S.parcel(p.id)) { selected = null; renderPanel(); }
+    });
     panel.querySelector("[data-ask]").addEventListener("click", () => BL.modules.assistant.ask(`¿Cómo está ${p.name}? ¿Tengo que regar?`));
   }
 
