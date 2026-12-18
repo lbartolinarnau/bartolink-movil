@@ -248,7 +248,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   #assistant-suggestions { flex-wrap: wrap; overflow: visible; }
   .chip { font-size: 12px; }
   /* Red de seguridad: la página nunca se desplaza en horizontal */
-  main#workspace, section.view { overflow-x: hidden; }
+  main#workspace { overflow-x: hidden; }
+  section.view { overflow-x: clip; }
   .grid > *, .flex > * { min-width: 0; }
   /* Tablas que queden: que no rompan la pantalla */
   .table { font-size: 13px; }
