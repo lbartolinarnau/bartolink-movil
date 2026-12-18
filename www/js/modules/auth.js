@@ -35,6 +35,7 @@ BL.modules.auth = (function () {
 
           <!-- Formularios -->
           <div class="p-6 sm:p-10">
+            <div class="flex justify-end -mt-2 mb-3"><label class="flex items-center gap-2 text-sm text-slate-400"><i class="fa-solid fa-globe"></i><span class="sr-only">Idioma</span>${BL.i18n.selectHTML("auth-lang").replace('class="select"', 'class="select !w-auto !py-1.5 !text-sm"')}</label></div>
             <div class="flex gap-2 border-b border-slate-800 mb-6" role="tablist">
               <button data-authtab="login" class="auth-tab ${tab === "login" ? "active" : ""}">Iniciar sesión</button>
               <button data-authtab="register" class="auth-tab ${tab === "register" ? "active" : ""}">Regístrate</button>
@@ -44,6 +45,7 @@ BL.modules.auth = (function () {
         </div>
       </div>`;
     el.querySelectorAll("[data-authtab]").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.authtab; show(); }));
+    el.querySelector("#auth-lang").addEventListener("change", (e) => BL.i18n.setLang(e.target.value));
     if (tab === "login") wireLogin(el); else wireRegister(el);
   }
 
@@ -137,6 +139,7 @@ BL.modules.auth = (function () {
         <div>
           <h1 class="text-2xl font-extrabold text-white">Crea tu cuenta</h1>
           <p class="text-sm text-slate-400">En un minuto tendrás tu explotación en BARTOLINK.</p>
+          <div class="list-card !p-2.5 text-xs text-slate-400 mt-2"><i class="fa-solid fa-helmet-safety text-cyan-400 mr-1"></i>¿Trabajas para un truficultor? No te registres: pide a tu responsable que te dé de alta en su explotación y entra con el email y la contraseña que te dé.</div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div><label class="label" for="rg-name">Nombre *</label><input id="rg-name" class="input" autocomplete="given-name" placeholder="Pedro" required></div>
@@ -184,7 +187,7 @@ BL.modules.auth = (function () {
         name: v("#rg-name"), surname: v("#rg-surname"), email: v("#rg-email"),
         password: el.querySelector("#rg-pwd").value, farm_name: v("#rg-farm"),
         role: (el.querySelector("input[name=rg-role]:checked") || {}).value || "TRUFICULTOR",
-        demo_data: el.querySelector("#rg-demo").checked, accept_terms: el.querySelector("#rg-terms").checked,
+        demo_data: el.querySelector("#rg-demo").checked, language: BL.i18n.lang(), accept_terms: el.querySelector("#rg-terms").checked,
       };
       if (!payload.name) return errorBox(el, "Escribe tu nombre");
       if (payload.password !== el.querySelector("#rg-pwd2").value) return errorBox(el, "Las contraseñas no coinciden");

@@ -70,6 +70,7 @@ BL.api = (function () {
   const get = (p, query) => request("GET", p, { query });
   const post = (p, body) => request("POST", p, { body });
   const del = (p) => request("DELETE", p);
+  const patch = (p, body) => request("PATCH", p, { body });
 
   return {
     ApiError,
@@ -83,10 +84,29 @@ BL.api = (function () {
     me: () => get("/auth/me"),
     logout: () => post("/auth/logout"),
     forgotPassword: (email) => post("/auth/forgot-password", { email }),
+    updateMe: (data) => patch("/auth/me", data),
+    changePassword: (current_password, new_password) => post("/auth/change-password", { current_password, new_password }),
+
+    // Equipo de la explotación (administrador)
+    listTeam: () => get("/team"),
+    createWorker: (data) => post("/team", data),
+    updateMember: (id, data) => patch(`/team/${encodeURIComponent(id)}`, data),
+    removeMember: (id) => del(`/team/${encodeURIComponent(id)}`),
+
+    // Perros truferos
+    listDogs: () => get("/dogs"),
+    dogReminders: () => get("/dogs/reminders"),
+    getDog: (id) => get(`/dogs/${encodeURIComponent(id)}`),
+    createDog: (data) => post("/dogs", data),
+    updateDog: (id, data) => patch(`/dogs/${encodeURIComponent(id)}`, data),
+    deleteDog: (id) => del(`/dogs/${encodeURIComponent(id)}`),
+    addDogEvent: (id, data) => post(`/dogs/${encodeURIComponent(id)}/events`, data),
+    deleteDogEvent: (id, eid) => del(`/dogs/${encodeURIComponent(id)}/events/${encodeURIComponent(eid)}`),
 
     // Parcelas
     listParcels: () => get("/parcels"),
     createParcel: (data) => post("/parcels", data),
+    updateParcel: (id, data) => patch(`/parcels/${encodeURIComponent(id)}`, data),
     deleteParcel: (id) => del(`/parcels/${encodeURIComponent(id)}`),
 
     // Sensores y telemetría

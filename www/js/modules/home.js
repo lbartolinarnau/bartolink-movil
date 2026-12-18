@@ -40,11 +40,13 @@ BL.modules.home = (function () {
     const user = BL.auth.getUser() || {};
     const name = BL.auth.firstName();
 
-    const [alertsRes, weather, rainRes] = await Promise.all([
+    const [alertsRes, weather, rainRes, dogRes] = await Promise.all([
       BL.api.listAlerts().catch(() => ({ alerts: [] })),
       parcels[0] ? S.weatherForParcel(parcels[0].id).catch(() => null) : null,
       BL.api.listNotebook({ type: "PLUVIOMETRIA" }).catch(() => ({ entries: [] })),
+      BL.api.dogReminders().catch(() => ({ reminders: [] })),
     ]);
+    const dogDue = dogRes.reminders || [];
 
     // ---------------- ¿Hay que regar hoy? ----------------
     const crit = sensors.filter((s) => s.status === "CRITICAL");
@@ -82,7 +84,7 @@ BL.modules.home = (function () {
     top.innerHTML = `
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-1 mb-4">
         <div>
-          <div class="text-sm text-slate-400">${U.esc(cap(new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" })))}${user.farm_name ? ` · ${U.esc(user.farm_name)}` : ""}</div>
+          <div class="text-sm text-slate-400">${U.esc(cap(new Date().toLocaleDateString(BL.i18n.locale(), { weekday: "long", day: "numeric", month: "long" })))}${user.farm_name ? ` · ${U.esc(user.farm_name)}` : ""}</div>
           <h1 class="text-2xl md:text-3xl font-extrabold text-white">${greeting()}${name ? `, ${U.esc(name)}` : ""} 👋</h1>
         </div>
         <div class="text-xs text-slate-500 tech-only">Última lectura de sensores: ${S.state.lastSensorsAt ? U.fmtDateTime(S.state.lastSensorsAt) : "–"}</div>
@@ -121,6 +123,15 @@ BL.modules.home = (function () {
               ? `<div class="space-y-2 md:max-h-[26rem] md:overflow-y-auto md:pr-1">${alerts.map((a, i) => i < 3 ? alertRow(a, simple) : `<div class="more-alert hidden md:block">${alertRow(a, simple)}</div>`).join("")}</div>
                  ${alerts.length > 3 ? `<button data-more-alerts class="btn btn-secondary w-full justify-center md:hidden"><i class="fa-solid fa-chevron-down"></i> Ver los ${alerts.length} avisos</button>` : ""}`
               : `<div class="list-card flex items-center gap-3 text-slate-300"><i class="fa-solid fa-circle-check text-emerald-400 text-xl"></i> Todo en orden. No hay avisos.</div>`}
+            ${dogDue.length ? `<a href="#/perros" class="rounded-xl border border-orange-800 bg-orange-950/60 hover:border-orange-600 transition p-3 flex items-start gap-3">
+              <div class="w-9 h-9 rounded-lg bg-orange-600 text-cream flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-dog"></i></div>
+              <div class="flex-1 min-w-0">
+                <div class="text-sm font-bold text-white">Cartilla de los perros</div>
+                ${dogDue.slice(0, 3).map((r) => `<div class="text-sm text-slate-300">${U.esc(r.dog_name)}: ${U.esc(r.type === "VACUNA" ? "vacuna " + r.title.split(" (")[0] : BL.agro.dogEventLabel(r.type).toLowerCase())} · <b class="${r.status === "OVERDUE" ? "text-red-300" : "text-amber-300"}">${r.status === "OVERDUE" ? "vencida" : r.days === 0 ? "hoy" : `en ${r.days} días`}</b></div>`).join("")}
+                ${dogDue.length > 3 ? `<div class="text-xs text-slate-400">y ${dogDue.length - 3} más</div>` : ""}
+              </div>
+              <i class="fa-solid fa-chevron-right text-slate-600 mt-2"></i>
+            </a>` : ""}
           </div>
         </section>
 

@@ -102,7 +102,7 @@ BL.modules.assistant = (function () {
           <span class="text-xs font-semibold text-slate-400"><i class="fa-regular fa-lightbulb mr-1"></i>Toca una pregunta para enviarla</span>
           ${messages.some((m) => m.role === "user") ? `<button data-sug-toggle class="text-xs font-semibold text-emerald-400 px-2 py-1"><i class="fa-solid fa-chevron-down mr-1"></i>Ocultar</button>` : ""}
         </div>
-        ${SUGGESTIONS.map((t, i) => `<button data-sug="${i}" class="sug-chip">${U.esc(t)}</button>`).join("")}`;
+        ${SUGGESTIONS.map((t, i) => BL.isAdmin && !BL.isAdmin() && /vend/i.test(t) ? "" : `<button data-sug="${i}" class="sug-chip">${U.esc(t)}</button>`).join("")}`;
     }
     host.querySelectorAll("[data-sug]").forEach((b) => b.addEventListener("click", () => { input.value = SUGGESTIONS[Number(b.dataset.sug)]; send(); }));
     const tg = host.querySelector("[data-sug-toggle]");
@@ -292,21 +292,94 @@ BL.modules.assistant = (function () {
     mic.innerHTML = on ? '<i class="fa-solid fa-stop text-red-400"></i>' : '<i class="fa-solid fa-microphone"></i>';
   }
 
-  function listenOnce(onText) {
-    if (!recognition) { U.toast("Tu navegador no permite dictar por voz. Prueba con Chrome.", "warning"); return; }
+  // ---------------- Dictado por voz ----------------
+  // · App Android (APK): reconocimiento de voz nativo de Android (ventana de Google).
+  // · iPhone / iPad: el dictado del navegador se queda colgado en las apps instaladas, así que
+  //   se usa el micrófono del propio teclado del iPhone, que funciona siempre.
+  // · Ordenador y Android en navegador: dictado del navegador, con límite de tiempo para no
+  //   quedarse nunca "escuchando" indefinidamente.
+  const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const speechLang = () => (BL.i18n && BL.i18n.speechLang ? BL.i18n.speechLang() : "es-ES");
+  let watchdog = null;
+
+  async function listenOnce(onText, focusEl) {
     if (listening) { stopMic(); return; }
-    recognition.onresult = (ev) => { const t = ev.results[0][0].transcript; onText(t); };
-    recognition.onerror = (ev) => { setListeningUI(false); if (ev.error === "not-allowed") U.toast("Permite el uso del micrófono en el navegador", "warning"); };
+    const P = window.Capacitor && window.Capacitor.Plugins;
+    if (U.isNativeApp && U.isNativeApp() && P && P.SpeechRecognition) return nativeListen(P.SpeechRecognition, onText);
+    if (isIOS()) return iosKeyboardDictation(focusEl);
+    if (!recognition) { U.toast("Este navegador no permite dictar por voz. Escribe tu mensaje o prueba con Chrome.", "warning", 5000); return; }
+
+    let gotAudio = false;
+    recognition.lang = speechLang();
+    recognition.onaudiostart = () => { gotAudio = true; };
+    recognition.onresult = (ev) => { const t = ev.results[0][0].transcript; if (t) onText(t); };
+    recognition.onerror = (ev) => {
+      setListeningUI(false);
+      const msg = { "not-allowed": "Permite el uso del micrófono para dictar", "service-not-allowed": "Permite el uso del micrófono para dictar", "no-speech": "No te he oído. Vuelve a intentarlo.", "audio-capture": "No se encuentra ningún micrófono", network: "El dictado necesita conexión a internet" }[ev.error];
+      if (msg) U.toast(msg, "warning", 4500);
+    };
     recognition.onend = () => setListeningUI(false);
-    try { recognition.start(); setListeningUI(true); U.toast("Te escucho… habla ahora", "info", 2000); } catch (e) { setListeningUI(false); }
+    try {
+      recognition.start();
+      setListeningUI(true);
+    } catch (e) { setListeningUI(false); return; }
+    clearTimeout(watchdog);
+    // Si en 5 s no ha empezado a oír, o pasan 15 s, se corta: nunca se queda bloqueado
+    watchdog = setTimeout(() => {
+      if (!listening) return;
+      if (!gotAudio) { try { recognition.abort(); } catch (e) { /* nada */ } setListeningUI(false); U.toast("El dictado por voz no está disponible ahora mismo. Escribe tu mensaje.", "warning", 5000); }
+      else watchdog = setTimeout(() => stopMic(), 10000);
+    }, 5000);
+  }
+
+  async function nativeListen(SR, onText) {
+    try {
+      const av = await SR.available();
+      if (!av || !av.available) { U.toast("Este teléfono no tiene el reconocimiento de voz de Google activado", "warning", 5000); return; }
+      let perm = await SR.checkPermissions();
+      if (!perm || perm.speechRecognition !== "granted") perm = await SR.requestPermissions();
+      if (!perm || perm.speechRecognition !== "granted") { U.toast("Permite el uso del micrófono a BARTOLINK en los ajustes del teléfono", "warning", 5000); return; }
+      setListeningUI(true);
+      const res = await Promise.race([
+        SR.start({ language: speechLang(), maxResults: 1, prompt: "Habla ahora", partialResults: false, popup: true }),
+        new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 30000)),
+      ]);
+      const t = res && res.matches && res.matches[0];
+      if (t) onText(t);
+    } catch (e) {
+      const m = String(e && (e.message || e));
+      if (!/cancel|no match|didn't understand|No speech/i.test(m)) U.toast("No se pudo usar el micrófono: " + m, "warning", 5000);
+    } finally {
+      setListeningUI(false);
+      try { SR.stop(); } catch (e) { /* nada */ }
+    }
+  }
+
+  function iosKeyboardDictation(focusEl) {
+    const el = focusEl || input;
+    el.focus();
+    U.openModal({
+      title: "Dictar con el iPhone",
+      icon: "fa-microphone",
+      size: "sm",
+      body: `<div class="space-y-3 text-center">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center"><i class="fa-solid fa-microphone text-3xl text-amber-400"></i></div>
+        <div class="text-white font-semibold">Toca el micrófono del teclado del iPhone</div>
+        <div class="text-sm text-slate-400">Está abajo a la derecha del teclado. Habla, vuelve a tocarlo para terminar y pulsa <b>Enviar</b>.</div>
+      </div>`,
+      actions: [{ label: "Entendido", cls: "btn btn-primary", onClick: () => setTimeout(() => el.focus(), 50) }],
+    });
   }
 
   function toggleMic() {
-    listenOnce((t) => { input.value = t; autosize(); send(); });
+    listenOnce((t) => { input.value = t; autosize(); send(); }, input);
   }
 
   function stopMic() {
+    clearTimeout(watchdog);
     if (recognition && listening) { try { recognition.stop(); } catch (e) { /* nada */ } }
+    const P = window.Capacitor && window.Capacitor.Plugins;
+    if (listening && P && P.SpeechRecognition) { try { P.SpeechRecognition.stop(); } catch (e) { /* nada */ } }
     setListeningUI(false);
   }
 

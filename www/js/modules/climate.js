@@ -147,10 +147,10 @@ BL.modules.climate = (function () {
         data: {
           labels: w.daily.map((d, i) => (i === 0 ? "Hoy" : U.fmtDate(d.date, { weekday: "short", day: "numeric" }))),
           datasets: [
-            { type: "bar", label: "Lluvia (mm)", data: w.daily.map((d) => d.precip_mm), backgroundColor: "#7d98ae", borderRadius: 6, yAxisID: "y" },
-            { type: "bar", label: "ET₀ (mm)", data: w.daily.map((d) => d.et0_mm), backgroundColor: "#8aa14a", borderRadius: 6, yAxisID: "y" },
-            { type: "line", label: "Máx. (°C)", data: w.daily.map((d) => d.t_max), borderColor: "#cf7457", tension: 0.35, yAxisID: "y1", pointRadius: 3 },
-            { type: "line", label: "Mín. (°C)", data: w.daily.map((d) => d.t_min), borderColor: "#a2b6c7", tension: 0.35, yAxisID: "y1", pointRadius: 3 },
+            { type: "bar", label: BL.i18n.t("Lluvia (mm)"), data: w.daily.map((d) => d.precip_mm), backgroundColor: "#7d98ae", borderRadius: 6, yAxisID: "y" },
+            { type: "bar", label: BL.i18n.t("ET₀ (mm)"), data: w.daily.map((d) => d.et0_mm), backgroundColor: "#8aa14a", borderRadius: 6, yAxisID: "y" },
+            { type: "line", label: BL.i18n.t("Máx. (°C)"), data: w.daily.map((d) => d.t_max), borderColor: "#cf7457", tension: 0.35, yAxisID: "y1", pointRadius: 3 },
+            { type: "line", label: BL.i18n.t("Mín. (°C)"), data: w.daily.map((d) => d.t_min), borderColor: "#a2b6c7", tension: 0.35, yAxisID: "y1", pointRadius: 3 },
           ],
         },
         options: chartOptions({ y: "mm", y1: "°C" }),

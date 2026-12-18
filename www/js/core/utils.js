@@ -36,28 +36,28 @@ BL.utils = (function () {
   }
 
   // ---------- Formato ----------
-  const nf1 = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
-  const nf0 = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 });
-  const nf2 = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 });
+  const nf1 = new Intl.NumberFormat(BL.i18n.locale(), { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+  const nf0 = new Intl.NumberFormat(BL.i18n.locale(), { maximumFractionDigits: 0 });
+  const nf2 = new Intl.NumberFormat(BL.i18n.locale(), { maximumFractionDigits: 2 });
 
   function num(v, decimals = 1) {
     if (v === null || v === undefined || Number.isNaN(Number(v))) return "–";
     if (decimals === 0) return nf0.format(v);
     if (decimals === 1) return nf1.format(v);
     if (decimals === 2) return nf2.format(v);
-    return new Intl.NumberFormat("es-ES", { maximumFractionDigits: decimals }).format(v);
+    return new Intl.NumberFormat(BL.i18n.locale(), { maximumFractionDigits: decimals }).format(v);
   }
 
   function fmtDate(iso, opts) {
     if (!iso) return "–";
     const d = new Date(iso);
-    return d.toLocaleDateString("es-ES", opts || { day: "2-digit", month: "2-digit", year: "numeric" });
+    return d.toLocaleDateString(BL.i18n.locale(), opts || { day: "2-digit", month: "2-digit", year: "numeric" });
   }
 
   function fmtDateTime(iso) {
     if (!iso) return "–";
     const d = new Date(iso);
-    return d.toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    return d.toLocaleString(BL.i18n.locale(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   }
 
   function timeAgo(iso) {
@@ -221,21 +221,89 @@ BL.utils = (function () {
       return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     // Separador ';' y BOM para que Excel en español lo abra bien
-    const csv = "﻿" + [headers.join(";"), ...rows.map((r) => headers.map((h) => cell(r[h])).join(";"))].join("\r\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const csv = "\ufeff" + [headers.join(";"), ...rows.map((r) => headers.map((h) => cell(r[h])).join(";"))].join("\r\n");
+    saveFile(new Blob([csv], { type: "text/csv;charset=utf-8" }), filename);
+  }
+
+  // ---------------- Guardar / compartir archivos (ordenador, iPhone, Android) ----------------
+  const isNativeApp = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  const isTouchDevice = () => window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result).split(",")[1]);
+      r.onerror = reject;
+      r.readAsDataURL(blob);
+    });
+  }
+
+  function browserDownload(blob, filename) {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = filename;
     document.body.appendChild(a);
     a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
   }
 
+  // En el APK se guarda en el móvil y se abre el menú "Compartir" (guardar en Archivos, WhatsApp, correo…).
+  // En el móvil (iPhone/Android en el navegador) se ofrece el menú Compartir del sistema.
+  // En el ordenador se descarga como siempre.
+  async function saveFile(blob, filename) {
+    const P = window.Capacitor && window.Capacitor.Plugins;
+    if (isNativeApp() && P && P.Filesystem && P.Share) {
+      try {
+        const data = await blobToBase64(blob);
+        const res = await P.Filesystem.writeFile({ path: filename, data, directory: "CACHE" });
+        await P.Share.share({ title: filename, url: res.uri, dialogTitle: "Guardar o enviar " + filename });
+      } catch (e) {
+        if (!/cancel/i.test(String(e && (e.message || e)))) toast("No se pudo guardar el archivo: " + (e.message || e), "error", 6000);
+      }
+      return;
+    }
+    const file = typeof File === "function" ? new File([blob], filename, { type: blob.type }) : null;
+    if (isTouchDevice() && file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      // El menú Compartir necesita que el usuario toque un botón justo antes: se lo pedimos en una ventana
+      const isPdf = /\.pdf$/i.test(filename);
+      const m = openModal({
+        title: isPdf ? "PDF listo" : "Archivo listo",
+        icon: isPdf ? "fa-file-pdf" : "fa-file-csv",
+        size: "sm",
+        body: `<div class="text-center space-y-2">
+          <i class="fa-solid ${isPdf ? "fa-file-pdf text-red-400" : "fa-file-csv text-emerald-400"} text-4xl"></i>
+          <div class="font-semibold text-white break-all">${esc(filename)}</div>
+          <div class="text-xs text-slate-400">Guárdalo en Archivos o envíalo por WhatsApp, correo…</div>
+        </div>`,
+        actions: [
+          { label: '<i class="fa-solid fa-download"></i> Descargar', cls: "btn btn-secondary", onClick: () => browserDownload(blob, filename) },
+          { label: '<i class="fa-solid fa-share-from-square"></i> Guardar o enviar', cls: "btn btn-primary", close: false, onClick: async () => {
+            try { await navigator.share({ files: [file], title: filename }); closeModal(); }
+            catch (e) { if (e && e.name !== "AbortError") { browserDownload(blob, filename); closeModal(); } }
+            return false;
+          } },
+        ],
+      });
+      return m;
+    }
+    browserDownload(blob, filename);
+  }
+
+
   // Exporta un fragmento HTML (ya construido, fondo blanco) a PDF con html2pdf
-  function exportPDF(html, filename, orientation = "landscape") {
-    if (typeof html2pdf === "undefined") { toast("No se pudo cargar el generador de PDF (sin conexión)", "error"); return; }
+  async function exportPDF(html, filename, orientation = "landscape") {
+    if (typeof html2pdf === "undefined") { toast("No se pudo cargar el generador de PDF", "error"); return; }
+    toast("Preparando el PDF…", "info", 2500);
+    // La hoja se coloca en la esquina superior izquierda, detrás de la app (z-index negativo):
+    // si se coloca fuera de la pantalla el generador la captura en blanco.
+    // Ancho útil de un A4 con márgenes de 10 mm a 96 ppp: así la hoja cabe exacta en la página
+    const width = orientation === "portrait" ? 700 : 1040;
+    const stage = document.createElement("div");
+    stage.setAttribute("aria-hidden", "true");
+    stage.style.cssText = `position:fixed;left:0;top:0;width:${width}px;height:0;overflow:visible;z-index:-1;pointer-events:none;`;
     const holder = document.createElement("div");
     holder.className = "pdf-sheet";
+    holder.style.cssText = `position:static;left:auto;width:${width}px;`;
     holder.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #3f312b;padding-bottom:8px;margin-bottom:12px">
         <div style="display:flex;align-items:center;gap:10px">
@@ -244,19 +312,28 @@ BL.utils = (function () {
         </div>
         <div style="font-size:9px;color:#6a5a4a;text-align:right">Truficultura de precisión · IoT + IA<br>bartolink.io</div>
       </div>` + html;
-    document.body.appendChild(holder);
-    html2pdf()
-      .set({
-        margin: 10,
-        filename,
-        image: { type: "jpeg", quality: 0.96 },
-        html2canvas: { scale: 2, backgroundColor: "#ffffff" },
-        jsPDF: { unit: "mm", format: "a4", orientation },
-      })
-      .from(holder)
-      .save()
-      .then(() => holder.remove())
-      .catch(() => { holder.remove(); toast("Error generando el PDF", "error"); });
+    stage.appendChild(holder);
+    document.body.appendChild(stage);
+    try {
+      await Promise.all([...holder.querySelectorAll("img")].map((img) => img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; })));
+      const blob = await html2pdf()
+        .set({
+          margin: 10,
+          filename,
+          image: { type: "jpeg", quality: 0.92 },
+          html2canvas: { scale: isTouchDevice() ? 1.5 : 2, backgroundColor: "#ffffff", scrollX: 0, scrollY: 0, windowWidth: width, useCORS: true },
+          jsPDF: { unit: "mm", format: "a4", orientation },
+          pagebreak: { mode: ["css", "legacy"], avoid: ["tr"] },
+        })
+        .from(holder)
+        .outputPdf("blob");
+      await saveFile(blob, filename);
+    } catch (e) {
+      console.error(e);
+      toast("Error generando el PDF", "error");
+    } finally {
+      stage.remove();
+    }
   }
 
   // Redimensiona una imagen a base64 (JPEG) para enviarla a la API sin pesar demasiado
@@ -298,6 +375,6 @@ BL.utils = (function () {
   return {
     esc, miniMarkdown, num, fmtDate, fmtDateTime, timeAgo, todayISODate, uid, seededRandom,
     rings, polygonAreaHa, centroid, titleCase, toast, openModal, closeModal, confirmDialog, downloadCSV, exportPDF,
-    imageFileToBase64, debounce, scrollIntoWorkspace,
+    imageFileToBase64, debounce, scrollIntoWorkspace, saveFile, isNativeApp,
   };
 })();

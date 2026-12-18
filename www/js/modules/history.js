@@ -95,8 +95,8 @@ BL.modules.history = (function () {
 
   function label(ts) {
     const d = new Date(ts);
-    if (range === "24h") return d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
-    return d.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" }) + " " + String(d.getHours()).padStart(2, "0") + "h";
+    if (range === "24h") return d.toLocaleTimeString(BL.i18n.locale(), { hour: "2-digit", minute: "2-digit" });
+    return d.toLocaleDateString(BL.i18n.locale(), { day: "2-digit", month: "2-digit" }) + " " + String(d.getHours()).padStart(2, "0") + "h";
   }
 
   function renderCharts(d) {
@@ -165,8 +165,8 @@ BL.modules.history = (function () {
     mk("chart-w", {
       type: "bar",
       data: { labels, datasets: [
-        { label: "Lluvia (mm)", data: d.points.map((p) => p.rain_mm), backgroundColor: "#7d98ae" },
-        { label: "ET₀ (mm)", data: d.points.map((p) => p.et0_mm), backgroundColor: "#8aa14a" },
+        { label: BL.i18n.t("Lluvia (mm)"), data: d.points.map((p) => p.rain_mm), backgroundColor: "#7d98ae" },
+        { label: BL.i18n.t("ET₀ (mm)"), data: d.points.map((p) => p.et0_mm), backgroundColor: "#8aa14a" },
       ] },
       options: opts("mm"),
     });

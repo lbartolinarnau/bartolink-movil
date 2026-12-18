@@ -17,7 +17,7 @@
 
   <!-- Librerías incluidas en la app (funciona sin conexión) -->
   
-  <script src="js/theme.js?v=0.7.0"></script>
+  <script src="js/theme.js?v=0.8.0"></script>
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="vendor/chart.umd.js"></script>
@@ -25,7 +25,7 @@
   <script src="vendor/qrcode.min.js"></script>
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
 
-  <link rel="stylesheet" href="css/app.css?v=0.7.0">
+  <link rel="stylesheet" href="css/app.css?v=0.8.0">
   <link rel="stylesheet" href="vendor/tailwind.css">
 </head>
 <body class="h-full flex flex-col overflow-hidden mode-simple">
@@ -85,6 +85,8 @@
         <a href="#/calendario" data-nav="calendario" class="nav-item"><i class="fa-solid fa-calendar-days"></i> Calendario</a>
         <a href="#/igp" data-nav="igp" class="nav-item"><i class="fa-solid fa-award text-amber-400"></i> Cosecha y ventas</a>
         <a href="#/cuaderno" data-nav="cuaderno" class="nav-item"><i class="fa-solid fa-book"></i> Cuaderno de campo</a>
+        <a href="#/perros" data-nav="perros" class="nav-item"><i class="fa-solid fa-dog"></i> Perros truferos</a>
+        <a href="#/equipo" data-nav="equipo" class="nav-item admin-only"><i class="fa-solid fa-people-group"></i> Equipo</a>
       </nav>
       <div class="space-y-2">
         <button id="btn-open-assistant-side" class="w-full btn btn-secondary justify-start"><i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i> Asistente IA</button>
@@ -102,6 +104,8 @@
       <section data-view="calendario" class="view hidden"></section>
       <section data-view="igp" class="view hidden"></section>
       <section data-view="cuaderno" class="view hidden"></section>
+      <section data-view="perros" class="view hidden"></section>
+      <section data-view="equipo" class="view hidden"></section>
     </main>
   </div>
 
@@ -111,7 +115,7 @@
     <a href="#/mapa" data-nav="mapa"><i class="fa-solid fa-map-location-dot"></i>Mapa</a>
     <a href="#/clima" data-nav="clima"><i class="fa-solid fa-cloud-sun-rain"></i>Clima</a>
     <a href="#/igp" data-nav="igp"><i class="fa-solid fa-award"></i>Cosecha</a>
-    <button type="button" id="nav-more" data-nav-group="historico calendario cuaderno" aria-haspopup="dialog"><i class="fa-solid fa-grip"></i>Más</button>
+    <button type="button" id="nav-more" data-nav-group="historico calendario cuaderno perros equipo" aria-haspopup="dialog"><i class="fa-solid fa-grip"></i>Más</button>
   </nav>
 
   <!-- Botón flotante del asistente -->
@@ -159,25 +163,29 @@
   <div id="print-area"></div>
 
   <!-- ==================== CÓDIGO DE LA APLICACIÓN ==================== -->
-  <script src="js/config.js?v=0.7.0"></script>
-  <script src="js/core/utils.js?v=0.7.0"></script>
-  <script src="js/core/auth.js?v=0.7.0"></script>
-  <script src="js/core/agronomy.js?v=0.7.0"></script>
-  <script src="js/core/sigpac.js?v=0.7.0"></script>
-  <script src="js/core/mock-server.js?v=0.7.0"></script>
-  <script src="js/core/api.js?v=0.7.0"></script>
-  <script src="js/core/store.js?v=0.7.0"></script>
-  <script src="js/modules/home.js?v=0.7.0"></script>
-  <script src="js/modules/map.js?v=0.7.0"></script>
-  <script src="js/modules/climate.js?v=0.7.0"></script>
-  <script src="js/modules/history.js?v=0.7.0"></script>
-  <script src="js/modules/sales.js?v=0.7.0"></script>
-  <script src="js/modules/igp.js?v=0.7.0"></script>
-  <script src="js/modules/calendar.js?v=0.7.0"></script>
-  <script src="js/modules/notebook.js?v=0.7.0"></script>
-  <script src="js/modules/assistant.js?v=0.7.0"></script>
-  <script src="js/modules/auth.js?v=0.7.0"></script>
-  <script src="js/app.js?v=0.7.0"></script>
+  <script src="js/config.js?v=0.8.0"></script>
+  <script src="js/i18n/dict.js?v=0.8.0"></script>
+  <script src="js/i18n/i18n.js?v=0.8.0"></script>
+  <script src="js/core/utils.js?v=0.8.0"></script>
+  <script src="js/core/auth.js?v=0.8.0"></script>
+  <script src="js/core/agronomy.js?v=0.8.0"></script>
+  <script src="js/core/sigpac.js?v=0.8.0"></script>
+  <script src="js/core/mock-server.js?v=0.8.0"></script>
+  <script src="js/core/api.js?v=0.8.0"></script>
+  <script src="js/core/store.js?v=0.8.0"></script>
+  <script src="js/modules/home.js?v=0.8.0"></script>
+  <script src="js/modules/map.js?v=0.8.0"></script>
+  <script src="js/modules/climate.js?v=0.8.0"></script>
+  <script src="js/modules/history.js?v=0.8.0"></script>
+  <script src="js/modules/sales.js?v=0.8.0"></script>
+  <script src="js/modules/igp.js?v=0.8.0"></script>
+  <script src="js/modules/calendar.js?v=0.8.0"></script>
+  <script src="js/modules/notebook.js?v=0.8.0"></script>
+  <script src="js/modules/dogs.js?v=0.8.0"></script>
+  <script src="js/modules/team.js?v=0.8.0"></script>
+  <script src="js/modules/assistant.js?v=0.8.0"></script>
+  <script src="js/modules/auth.js?v=0.8.0"></script>
+  <script src="js/app.js?v=0.8.0"></script>
 <script>
   // PWA: service worker (no se usa dentro del APK, que ya lleva los ficheros)
   if ("serviceWorker" in navigator && location.protocol === "https:" && !window.Capacitor) {

@@ -1,5 +1,5 @@
 /* BARTOLINK · Service worker (generado por scripts/build-www.mjs) */
-const VERSION = "bartolink-32587a89405f";
+const VERSION = "bartolink-8c6de94480e4";
 const FILES = [
  "./",
  "css/app.css",
@@ -24,16 +24,20 @@ const FILES = [
  "js/core/sigpac.js",
  "js/core/store.js",
  "js/core/utils.js",
+ "js/i18n/dict.js",
+ "js/i18n/i18n.js",
  "js/modules/assistant.js",
  "js/modules/auth.js",
  "js/modules/calendar.js",
  "js/modules/climate.js",
+ "js/modules/dogs.js",
  "js/modules/history.js",
  "js/modules/home.js",
  "js/modules/igp.js",
  "js/modules/map.js",
  "js/modules/notebook.js",
  "js/modules/sales.js",
+ "js/modules/team.js",
  "js/theme.js",
  "manifest.webmanifest",
  "vendor/chart.umd.js",

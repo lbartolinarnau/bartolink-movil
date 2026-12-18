@@ -25,6 +25,8 @@ BL.modules.igp = (function () {
   ];
 
   const visible = () => root && !root.classList.contains("hidden");
+  // El trabajador no ve la pestaña de ventas
+  const tabs = () => TABS.filter(([id]) => id !== "ventas" || BL.isAdmin());
 
   function init(el) {
     root = el;
@@ -36,12 +38,13 @@ BL.modules.igp = (function () {
   async function show(params) {
     await S.ensureLoaded();
     season = season || A.seasonOf(U.todayISODate());
-    if (params.tab && TABS.some(([id]) => id === params.tab)) tab = params.tab;
+    if (params.tab && tabs().some(([id]) => id === params.tab)) tab = params.tab;
+    if (!tabs().some(([id]) => id === tab)) tab = "resumen";
     // El alta y la gestión de parcelas viven ahora en Mapa
     if (params.alta || params.tab === "parcelas") { location.hash = "#/mapa?alta=1"; return; }
     await load();
     if (params.nuevo) openHarvestForm({ parcel_id: params.parcela });
-    else if (params.venta) BL.salesUI.openSaleForm();
+    else if (params.venta && BL.isAdmin()) BL.salesUI.openSaleForm();
     else if (params.lote) openPassport(params.lote);
     // Limpia los parámetros para que al volver no se reabra el formulario
     if (params.nuevo || params.lote || params.venta || params.tab) history.replaceState(null, "", "#/igp");
@@ -68,15 +71,15 @@ BL.modules.igp = (function () {
             </div>
             <select id="igp-season" class="select !w-auto !py-2 !text-sm flex-shrink-0 lg:hidden" aria-label="Campaña">${data.seasons.map((s) => `<option value="${s}" ${s === season ? "selected" : ""}>${s}</option>`).join("")}</select>
           </div>
-          <div class="grid grid-cols-2 gap-2 lg:flex lg:flex-shrink-0">
+          <div class="grid ${BL.isAdmin() ? "grid-cols-2" : "grid-cols-1"} gap-2 lg:flex lg:flex-shrink-0">
             <select id="igp-season-lg" class="select !w-auto hidden lg:block" aria-label="Campaña">${data.seasons.map((s) => `<option value="${s}" ${s === season ? "selected" : ""}>Campaña ${s}</option>`).join("")}</select>
-            <button id="igp-new" class="btn btn-amber justify-center"><i class="fa-solid fa-plus"></i> <span class="sm:hidden">Cosecha</span><span class="hidden sm:inline">Registrar cosecha</span></button>
-            <button id="igp-sale" class="btn btn-primary justify-center"><i class="fa-solid fa-plus"></i> <span class="sm:hidden">Venta</span><span class="hidden sm:inline">Registrar venta</span></button>
+            <button id="igp-new" class="btn btn-amber justify-center"><i class="fa-solid fa-plus"></i> <span class="sm:hidden">${BL.isAdmin() ? "Cosecha" : "Registrar cosecha"}</span><span class="hidden sm:inline">Registrar cosecha</span></button>
+            <button id="igp-sale" class="btn btn-primary justify-center admin-only"><i class="fa-solid fa-plus"></i> <span class="sm:hidden">Venta</span><span class="hidden sm:inline">Registrar venta</span></button>
           </div>
         </div>
 
         <div class="tabs-seg" role="tablist" aria-label="Secciones de cosecha y ventas">
-          ${TABS.map(([id, icon, label]) => `<button data-tab="${id}" role="tab" aria-selected="${tab === id}" class="${tab === id ? "active" : ""}"><i class="fa-solid ${icon}"></i><span>${label}</span></button>`).join("")}
+          ${tabs().map(([id, icon, label]) => `<button data-tab="${id}" role="tab" aria-selected="${tab === id}" class="${tab === id ? "active" : ""}"><i class="fa-solid ${icon}"></i><span>${label}</span></button>`).join("")}
         </div>
 
         <div id="igp-tab" class="space-y-4"></div>
@@ -190,7 +193,7 @@ BL.modules.igp = (function () {
             <select id="hv-cat" class="select">${A.HARVEST_CATEGORIES.map((c) => `<option value="${c.id}">${U.esc(c.label)} — ${U.esc(c.hint)}</option>`).join("")}</select></div>
           <div><label class="label" for="hv-pieces">Nº de piezas</label><input id="hv-pieces" type="number" inputmode="numeric" min="1" step="1" class="input" value="1" required></div>
           <div><label class="label" for="hv-weight">Peso total (gramos)</label><input id="hv-weight" type="number" inputmode="decimal" min="1" step="1" class="input" placeholder="Ej: 450" required></div>
-          <div><label class="label" for="hv-dog">Perro trufero</label><input id="hv-dog" class="input" placeholder="Ej: Toby" value="${U.esc(lastDog.dog_name || "")}" required></div>
+          <div><label class="label" for="hv-dog">Perro trufero</label><input id="hv-dog" class="input" list="hv-dogs" placeholder="Ej: Toby" value="${U.esc(lastDog.dog_name || "")}" autocomplete="off" required><datalist id="hv-dogs"></datalist></div>
           <div><label class="label" for="hv-chip">Microchip del perro <span class="text-slate-500 font-normal">(opcional)</span></label><input id="hv-chip" class="input" inputmode="numeric" placeholder="Ej: 981002" value="${U.esc(lastDog.dog_chip || "")}"></div>
           <div class="sm:col-span-2 space-y-2 list-card">
             <label class="flex items-start gap-3 cursor-pointer"><input id="hv-canifado" type="checkbox" class="mt-1 w-5 h-5 accent-emerald-600" checked><span class="text-sm">Canifado comprobado <span class="text-slate-400">(gleba pardo-negruzca)</span></span></label>
@@ -204,6 +207,15 @@ BL.modules.igp = (function () {
         { label: '<i class="fa-solid fa-qrcode"></i> Generar lote', cls: "btn btn-amber", close: false, onClick: (m) => submitHarvest(m) },
       ],
       onOpen: (m) => {
+        // Perros dados de alta: se eligen de la lista y se rellena su microchip
+        BL.api.listDogs().then((r) => {
+          const dl = m.querySelector("#hv-dogs");
+          if (!dl) return;
+          dl.innerHTML = r.dogs.map((d) => `<option value="${U.esc(d.name)}">${U.esc(d.breed || "")}</option>`).join("");
+          const fill = () => { const d = r.dogs.find((x) => x.name.toLowerCase() === m.querySelector("#hv-dog").value.trim().toLowerCase()); if (d && d.chip) m.querySelector("#hv-chip").value = d.chip; };
+          m.querySelector("#hv-dog").addEventListener("change", fill);
+          fill();
+        }).catch(() => {});
         const upd = () => harvestFeedback(m);
         ["#hv-date", "#hv-parcel", "#hv-cat", "#hv-pieces", "#hv-weight"].forEach((sel) => m.querySelector(sel).addEventListener("input", upd));
         upd();
@@ -360,7 +372,7 @@ BL.modules.igp = (function () {
         <tr><th>Perro trufero</th><td>${U.esc(h.dog_name)} ${h.dog_chip ? "#" + U.esc(h.dog_chip) : ""}</td><th>Buenas prácticas</th><td>Canifado: ${h.canifado_ok ? "Sí" : "No"} · Hoyo tapado: ${h.hole_filled_ok ? "Sí" : "No"}</td></tr>
         <tr><th>Tensión del suelo</th><td>${h.soil_tension_kpa !== null ? U.num(h.soil_tension_kpa) + " kPa" : "–"}</td><th>Observaciones</th><td>${U.esc(h.notes || "–")}</td></tr>
       </table>
-      <p class="muted" style="margin-top:12px">Verificación: ${U.esc(url)}<br>Documento generado el ${new Date().toLocaleString("es-ES")}. No sustituye a la certificación ni a las etiquetas oficiales del órgano de control de la IGP.</p>`;
+      <p class="muted" style="margin-top:12px">Verificación: ${U.esc(url)}<br>Documento generado el ${new Date().toLocaleString(BL.i18n.locale())}. No sustituye a la certificación ni a las etiquetas oficiales del órgano de control de la IGP.</p>`;
     U.exportPDF(html, `Pasaporte_${h.lot_code}.pdf`, "portrait");
   }
 
@@ -645,6 +657,62 @@ BL.modules.igp = (function () {
     }
   }
 
+  // =================================================================
+  // Editar los datos de una parcela ya dada de alta
+  // =================================================================
+  function openParcelEditForm(id) {
+    const p = S.parcel(id);
+    if (!p) return;
+    const hosts = [["Quercus ilex", "Encina / carrasca"], ["Quercus faginea", "Quejigo"], ["Quercus pubescens", "Roble pubescente"], ["Corylus avellana", "Avellano"]];
+    const irr = ["Microaspersión", "Goteo", "Aspersión", "Secano"];
+    U.openModal({
+      title: "Editar parcela",
+      icon: "fa-pen-to-square",
+      size: "lg",
+      body: `
+        <form id="pe-form" class="grid grid-cols-2 gap-3" novalidate>
+          <div class="col-span-2"><label class="label" for="pe-name">Nombre de la parcela</label><input id="pe-name" class="input" value="${U.esc(p.name)}" required></div>
+          <div class="col-span-2"><label class="label" for="pe-mun">Municipio</label><input id="pe-mun" class="input" list="pe-mun-list" value="${U.esc(p.municipality)}">
+            <datalist id="pe-mun-list">${MUNICIPALITIES.map((m) => `<option value="${U.esc(m)}">`).join("")}</datalist></div>
+          <div><label class="label" for="pe-host">Árbol huésped</label><select id="pe-host" class="select">
+            ${hosts.map(([v, l]) => `<option value="${v}" ${p.host_species === v ? "selected" : ""}>${l}</option>`).join("")}
+            ${hosts.some(([v]) => v === p.host_species) ? "" : `<option value="${U.esc(p.host_species)}" selected>${U.esc(p.host_species)}</option>`}</select></div>
+          <div><label class="label" for="pe-irr">Riego</label><select id="pe-irr" class="select">
+            ${irr.map((v) => `<option ${p.irrigation === v ? "selected" : ""}>${v}</option>`).join("")}
+            ${!p.irrigation || irr.includes(p.irrigation) ? "" : `<option selected>${U.esc(p.irrigation)}</option>`}</select></div>
+          <div><label class="label" for="pe-year">Año plantación</label><input id="pe-year" type="number" inputmode="numeric" min="1950" max="${new Date().getFullYear()}" class="input" value="${p.planted_year || ""}"></div>
+          <div><label class="label" for="pe-trees">Nº de árboles</label><input id="pe-trees" type="number" inputmode="numeric" min="1" class="input" value="${p.trees || ""}"></div>
+          <div class="col-span-2"><label class="label" for="pe-notes">Notas</label><textarea id="pe-notes" class="textarea" rows="2" placeholder="Accesos, llaves, particularidades…">${U.esc(p.notes || "")}</textarea></div>
+          <label class="col-span-2 list-card flex items-start gap-3 cursor-pointer"><input id="pe-igp" type="checkbox" class="mt-1 w-5 h-5 accent-amber-500" ${p.is_igp ? "checked" : ""}><span class="text-sm"><b class="text-amber-300">Inscrita en la IGP Trufa Negra de Teruel</b><br><span class="text-slate-400 text-xs">Desmárcalo si solo quieres monitorizarla.</span></span></label>
+          <div class="col-span-2 list-card text-xs text-slate-400">
+            <div class="font-semibold text-slate-200 mb-0.5"><i class="fa-solid fa-vector-square text-cyan-300 mr-1"></i>Referencia SIGPAC</div>
+            <div>Polígono ${p.sigpac.polygon} · Parcela ${p.sigpac.parcel} · ${U.num(p.area_ha, 2)} ha</div>
+            <div>El contorno y los recintos no se cambian aquí: si la parcela ha cambiado, bórrala y vuelve a darla de alta desde el mapa.</div>
+          </div>
+        </form>`,
+      actions: [
+        { label: "Cancelar", cls: "btn btn-secondary" },
+        { label: '<i class="fa-solid fa-check"></i> Guardar cambios', cls: "btn btn-primary", close: false, onClick: async (m) => {
+          const v = (sel) => m.querySelector(sel).value.trim();
+          if (!v("#pe-name")) { U.toast("Ponle un nombre a la parcela", "warning"); m.querySelector("#pe-name").focus(); return false; }
+          const btn = m.querySelector("[data-actions] .btn-primary");
+          btn.disabled = true;
+          try {
+            await BL.api.updateParcel(p.id, {
+              name: v("#pe-name"), municipality: v("#pe-mun"), host_species: v("#pe-host"), irrigation: v("#pe-irr"),
+              planted_year: v("#pe-year") || null, trees: v("#pe-trees") || null, notes: v("#pe-notes"),
+              is_igp: m.querySelector("#pe-igp").checked,
+            });
+            U.closeModal();
+            U.toast("Datos de la parcela guardados", "success");
+            await S.refreshParcels();
+          } catch (e) { U.toast(e.message, "error", 6000); btn.disabled = false; }
+          return false;
+        } },
+      ],
+    });
+  }
+
   async function deleteParcel(id) {
     const p = S.parcel(id);
     if (!p) return;
@@ -704,7 +772,7 @@ BL.modules.igp = (function () {
     const cats = A.HARVEST_CATEGORIES;
     const html = `
       <h1>Declaración anual de producción · Campaña ${U.esc(rep.season)}</h1>
-      <div class="muted">Trufa negra (<i>Tuber melanosporum</i>) · Provincia de Teruel · Generado por BARTOLINK el ${new Date().toLocaleString("es-ES")}</div>
+      <div class="muted">Trufa negra (<i>Tuber melanosporum</i>) · Provincia de Teruel · Generado por BARTOLINK el ${new Date().toLocaleString(BL.i18n.locale())}</div>
       <table>
         <tr><th>Parcela</th><th>Municipio</th><th>SIGPAC</th><th>IGP</th><th>Sup. (ha)</th>${cats.map((c) => `<th>${U.esc(c.label)} (kg)</th>`).join("")}<th>Total (kg)</th></tr>
         ${rep.rows.map((r) => `<tr><td>${U.esc(r.parcel_name)}</td><td>${U.esc(r.municipality)}</td><td>${U.esc(r.sigpac)}</td><td>${r.is_igp ? "Sí" : "No"}</td><td>${U.num(r.area_ha, 2)}</td>${cats.map((c) => `<td>${r.by_category[c.id] ? U.num(r.by_category[c.id], 3) : "–"}</td>`).join("")}<td><b>${U.num(r.total_kg, 3)}</b></td></tr>`).join("")}
@@ -715,5 +783,5 @@ BL.modules.igp = (function () {
     U.exportPDF(html, `Declaracion_produccion_${rep.season.replace("/", "-")}.pdf`, "landscape");
   }
 
-  return { init, show, openParcelForm, openHarvestForm, deleteParcel, openAnnualReport };
+  return { init, show, openParcelForm, openParcelEditForm, openHarvestForm, deleteParcel, openAnnualReport };
 })();

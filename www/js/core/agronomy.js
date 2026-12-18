@@ -200,8 +200,23 @@ BL.agro = (function () {
     return hit ? { label: hit[1], icon: hit[2], cls: hit[3] } : { label: "–", icon: "fa-cloud", cls: "text-slate-400" };
   }
 
+  // Cartilla de los perros truferos
+  const DOG_EVENT_TYPES = [
+    { id: "VACUNA", label: "Vacuna", icon: "fa-syringe", color: "violet", due: 365 },
+    { id: "DESPARASITACION_INT", label: "Desparasitación interna", icon: "fa-capsules", color: "amber", due: 90 },
+    { id: "DESPARASITACION_EXT", label: "Desparasitación externa", icon: "fa-bug-slash", color: "orange", due: 30 },
+    { id: "VETERINARIO", label: "Visita al veterinario", icon: "fa-user-doctor", color: "blue", due: null },
+    { id: "TRATAMIENTO", label: "Tratamiento", icon: "fa-prescription-bottle-medical", color: "cyan", due: null },
+    { id: "INCIDENCIA", label: "Incidencia o lesión", icon: "fa-band-aid", color: "red", due: null },
+    { id: "PESO", label: "Peso", icon: "fa-weight-scale", color: "slate", due: null },
+  ];
+  const VACCINES = ["Rabia", "Polivalente (moquillo, parvovirus, hepatitis, leptospira)", "Leishmaniosis", "Tos de las perreras", "Leptospirosis (refuerzo)"];
+  const dogEventType = (id) => DOG_EVENT_TYPES.find((t) => t.id === id) || DOG_EVENT_TYPES[3];
+  const dogEventLabel = (id) => dogEventType(id).label;
+
   return {
     THRESHOLDS, STATUS, evaluate, worstStatus, parcelStatus, HARVEST_CATEGORIES, validateCategory, categoryLabel,
     isInSeason, seasonOf, LABOR_TYPES, laborType, weatherInfo, BUYER_TYPES, buyerTypeLabel,
+    DOG_EVENT_TYPES, VACCINES, dogEventType, dogEventLabel,
   };
 })();

@@ -194,6 +194,7 @@ BL.mockServer = (function () {
   const SESSIONS_KEY = "bartolink.demo.sessions.v1";
   const SESSION_DAYS = 30;
   let currentUserId = null;
+  let actor = null; // usuario que hace la petición en curso (para firmar anotaciones)
 
   const readJSON = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) || def; } catch (e) { return def; } };
   const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignorar */ } };
@@ -202,8 +203,26 @@ BL.mockServer = (function () {
   const dataKey = (uid) => `${BL.config.STORAGE_KEY}:${uid}`;
   const hashPwd = (salt, pwd) => BL.auth.sha256(`${salt}:${pwd}`);
 
+  // Cada explotación (org) tiene un ADMINISTRADOR (quien se registra) y TRABAJADORES que él da de alta.
+  // Todos comparten los datos de la explotación; el trabajador no ve dinero ni gestiona usuarios.
+  const orgOf = (u) => u.org_id || u.id;
+  const accountRole = (u) => u.account_role || "ADMIN";
+  const isAdmin = (u) => accountRole(u) === "ADMIN";
+  const fullName = (u) => `${u.name}${u.surname ? " " + u.surname : ""}`;
+
   function publicUser(u) {
-    return { id: u.id, name: u.name, surname: u.surname || "", email: u.email, farm_name: u.farm_name || "", role: u.role || "TRUFICULTOR", created_at: u.created_at };
+    const owner = users().find((x) => x.id === orgOf(u)) || u;
+    return {
+      id: u.id, name: u.name, surname: u.surname || "", email: u.email,
+      farm_name: owner.farm_name || u.farm_name || "", role: u.role || "TRUFICULTOR",
+      account_role: accountRole(u), org_id: orgOf(u), job: u.job || "", active: u.active !== false,
+      must_change_password: !!u.must_change_password, created_at: u.created_at, last_login_at: u.last_login_at || null,
+      language: u.language || null,
+    };
+  }
+
+  function validPassword(pwd) {
+    return pwd.length >= 8 && /[A-Za-zÀ-ÿ]/.test(pwd) && /\d/.test(pwd);
   }
 
   function userFromToken(token) {
@@ -223,12 +242,18 @@ BL.mockServer = (function () {
     return token;
   }
 
+  function dropSessionsOf(userId) {
+    const all = sessions();
+    Object.keys(all).forEach((k) => { if (all[k].user_id === userId) delete all[k]; });
+    writeJSON(SESSIONS_KEY, all);
+  }
+
   function useUser(uid) {
     if (currentUserId !== uid) { currentUserId = uid; state = null; }
   }
 
   function emptyState() {
-    return { version: 3, parcels: [], notebook: [], harvests: [], lot_counters: {}, nb_counter: 0, sales: [], sale_counter: 0, rain_seeded: true };
+    return { version: 4, parcels: [], notebook: [], harvests: [], lot_counters: {}, nb_counter: 0, sales: [], sale_counter: 0, rain_seeded: true, dogs: [], dog_events: [], dog_counter: 0, dog_event_counter: 0 };
   }
 
   function load() {
@@ -240,6 +265,95 @@ BL.mockServer = (function () {
   }
 
   // Añade lo nuevo de la v3 (ventas y pluviómetro) sin tocar lo que el usuario ya ha creado
+  // ------------------------------------------------------------------
+  // Perros truferos: ficha, cartilla sanitaria y rendimiento
+  // ------------------------------------------------------------------
+  const DOG_EVENT_TYPES = ["VACUNA", "DESPARASITACION_INT", "DESPARASITACION_EXT", "VETERINARIO", "INCIDENCIA", "TRATAMIENTO", "PESO"];
+  const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+
+  function seedDogs() {
+    const t = U.todayISODate();
+    const dogs = [
+      { id: "DOG-001", name: "Toby", breed: "Lagotto Romagnolo", sex: "M", birth_date: "2019-04-12", chip: "941000024511230", color: "Marrón", trainer: "Escuela canina Sarrión", notes: "Muy bueno en carrascas jóvenes." },
+      { id: "DOG-002", name: "Rocco", breed: "Labrador retriever", sex: "M", birth_date: "2017-02-03", chip: "941000019870087", color: "Negro", trainer: "", notes: "Se cansa antes en días de calor." },
+      { id: "DOG-003", name: "Nela", breed: "Mestiza de pointer", sex: "H", birth_date: "2021-09-20", chip: "941000031451455", color: "Blanca y canela", trainer: "Escuela canina Sarrión", notes: "En formación: buena nariz, aún se distrae." },
+    ].map((d) => ({ ...d, photo: null, active: true, created_at: new Date().toISOString() }));
+    const ev = [];
+    const e = (dog_id, type, daysAgo, title, detail, nextIn, extra) => ev.push({ dog_id, type, date: addDays(t, -daysAgo), title, detail: detail || "", next_due: nextIn === null || nextIn === undefined ? null : addDays(t, -daysAgo + nextIn), ...(extra || {}) });
+    // Toby: todo al día salvo la desparasitación externa, que vence pronto
+    e("DOG-001", "VACUNA", 120, "Rabia", "Clínica veterinaria Mora", 365, { vet: "Clínica veterinaria Mora" });
+    e("DOG-001", "VACUNA", 120, "Polivalente (moquillo, parvovirus, hepatitis, leptospira)", "", 365, { vet: "Clínica veterinaria Mora" });
+    e("DOG-001", "DESPARASITACION_INT", 40, "Comprimido antiparasitario interno", "", 90);
+    e("DOG-001", "DESPARASITACION_EXT", 170, "Collar antiparasitario", "Pulgas, garrapatas y flebotomos", 180);
+    e("DOG-001", "PESO", 40, "Control de peso", "", null, { weight_kg: 14.2 });
+    // Rocco: vacuna de la rabia vencida y una incidencia
+    e("DOG-002", "VACUNA", 380, "Rabia", "", 365, { vet: "Clínica veterinaria Mora" });
+    e("DOG-002", "VACUNA", 200, "Leishmaniosis", "", 365);
+    e("DOG-002", "DESPARASITACION_INT", 60, "Comprimido antiparasitario interno", "", 90);
+    e("DOG-002", "INCIDENCIA", 25, "Corte en almohadilla", "Se cortó con una piedra en El Encinar. Cura con betadine y 3 días de reposo.", null);
+    e("DOG-002", "VETERINARIO", 24, "Revisión de la almohadilla", "Cicatriza bien. Puede volver a buscar.", null, { vet: "Clínica veterinaria Mora", cost_eur: 35 });
+    e("DOG-002", "PESO", 24, "Control de peso", "", null, { weight_kg: 31.5 });
+    // Nela: desparasitación interna vencida
+    e("DOG-003", "VACUNA", 300, "Rabia", "", 365);
+    e("DOG-003", "VACUNA", 300, "Polivalente (moquillo, parvovirus, hepatitis, leptospira)", "", 365);
+    e("DOG-003", "DESPARASITACION_INT", 100, "Comprimido antiparasitario interno", "", 90);
+    e("DOG-003", "PESO", 70, "Control de peso", "", null, { weight_kg: 19.8 });
+    return { dogs, events: ev.map((x, i) => ({ id: `DEV-${String(i + 1).padStart(4, "0")}`, created_at: new Date().toISOString(), vet: "", cost_eur: null, weight_kg: null, ...x })) };
+  }
+
+  function ensureDogs() {
+    if (Array.isArray(state.dogs)) return false;
+    const demo = state.harvests.some((h) => ["Toby", "Rocco", "Nela"].includes(h.dog_name));
+    const seeded = demo ? seedDogs() : { dogs: [], events: [] };
+    state.dogs = seeded.dogs;
+    state.dog_events = seeded.events;
+    state.dog_counter = seeded.dogs.length;
+    state.dog_event_counter = seeded.events.length;
+    return true;
+  }
+
+  function dogReminders(dog) {
+    const today = U.todayISODate();
+    const soon = addDays(today, 15);
+    const latest = {};
+    state.dog_events.filter((x) => x.dog_id === dog.id && x.next_due).forEach((x) => {
+      const key = x.type === "VACUNA" ? `VACUNA:${norm(x.title)}` : x.type;
+      if (!latest[key] || latest[key].date < x.date) latest[key] = x;
+    });
+    return Object.values(latest).map((x) => ({
+      dog_id: dog.id, dog_name: dog.name, event_id: x.id, type: x.type, title: x.title, last_date: x.date, due_date: x.next_due,
+      status: x.next_due < today ? "OVERDUE" : x.next_due <= soon ? "DUE_SOON" : "OK",
+      days: Math.round((new Date(x.next_due + "T12:00:00") - new Date(today + "T12:00:00")) / DAY),
+    })).sort((a, b) => a.due_date.localeCompare(b.due_date));
+  }
+
+  function dogPerformance(dog) {
+    const mine = state.harvests.filter((h) => norm(h.dog_name || "") === norm(dog.name));
+    const bySeason = {};
+    mine.forEach((h) => {
+      const b = (bySeason[h.season] = bySeason[h.season] || { season: h.season, kg: 0, lots: 0, pieces: 0, extra_kg: 0 });
+      b.kg += h.weight_g / 1000; b.lots += 1; b.pieces += Number(h.pieces || 1);
+      if (h.category === "EXTRA") b.extra_kg += h.weight_g / 1000;
+    });
+    return Object.values(bySeason).map((b) => ({ ...b, kg: +b.kg.toFixed(3), extra_kg: +b.extra_kg.toFixed(3) })).sort((a, b) => b.season.localeCompare(a.season));
+  }
+
+  function enrichDog(d) {
+    const today = U.todayISODate();
+    const season = BL.agro.seasonOf(today);
+    const perf = dogPerformance(d);
+    const weights = state.dog_events.filter((x) => x.dog_id === d.id && x.weight_kg).sort((a, b) => b.date.localeCompare(a.date));
+    const reminders = dogReminders(d);
+    const age = d.birth_date ? (Date.now() - new Date(d.birth_date + "T12:00:00")) / (365.25 * DAY) : null;
+    return {
+      ...d, age_years: age === null ? null : +age.toFixed(1),
+      last_weight_kg: weights[0] ? weights[0].weight_kg : null,
+      reminders, alerts: reminders.filter((r) => r.status !== "OK").length,
+      season: perf.find((p) => p.season === season) || { season, kg: 0, lots: 0, pieces: 0, extra_kg: 0 },
+      performance: perf,
+    };
+  }
+
   function migrate() {
     let changed = false;
     if (!Array.isArray(state.sales)) {
@@ -253,7 +367,8 @@ BL.mockServer = (function () {
       state.rain_seeded = true;
       changed = true;
     }
-    if (changed) { state.version = 3; save(); }
+    if (ensureDogs()) changed = true;
+    if (changed) { state.version = 4; save(); }
   }
 
   function save() {
@@ -266,6 +381,7 @@ BL.mockServer = (function () {
     seedHarvests().forEach((h) => insertHarvest(h, { silent: true, origin: "MANUAL" }));
     seedRain().forEach((r) => addNotebook(r));
     seedSales(state.harvests).forEach(insertSale);
+    ensureDogs();
     save();
   }
 
@@ -471,6 +587,11 @@ BL.mockServer = (function () {
   function addNotebook(entry) {
     state.nb_counter = (state.nb_counter || 0) + 1;
     const row = { id: `NB-${String(state.nb_counter).padStart(4, "0")}`, created_at: new Date().toISOString(), product: "", dose: "", quantity: null, unit: "", operator: "", origin: "MANUAL", ...entry };
+    if (actor && entry.origin !== "SISTEMA") {
+      row.created_by = actor.id;
+      row.created_by_name = fullName(actor);
+      if (!row.operator) row.operator = fullName(actor);
+    }
     state.notebook.push(row);
     return row;
   }
@@ -589,7 +710,7 @@ BL.mockServer = (function () {
     };
   }
 
-  async function assistant(payload) {
+  async function assistant(payload, ctx = {}) {
     const msg = payload.message || "";
     const t = norm(msg);
     const simple = payload.level !== "tecnico";
@@ -608,7 +729,11 @@ BL.mockServer = (function () {
       return res;
     }
 
-    // 2a) Venta de trufa
+    // 2a) Venta de trufa (solo el administrador gestiona ventas)
+    if (!ctx.admin && /(vend[ií]|vendid|venta|precio|ingres|cobr|factur)/.test(t)) {
+      res.reply = "Las **ventas, precios e ingresos** solo los gestiona el administrador de la explotación. Yo te puedo ayudar con el riego, el tiempo, las labores y la cosecha.";
+      return res;
+    }
     if (/(vend[ií]|vendid|venta|he vendido)/.test(t) && /\d/.test(t)) {
       const sale = parseSale(msg);
       res.proposed_sale = sale;
@@ -690,7 +815,7 @@ BL.mockServer = (function () {
       hs.forEach((h) => { byParcel[h.parcel_id] = (byParcel[h.parcel_id] || 0) + h.weight_g; });
       res.reply = `**Campaña ${season}:** llevas **${U.num(kg, 2)} kg** en ${hs.length} lotes registrados.\n` +
         Object.entries(byParcel).map(([pid, g]) => `- ${(parcels.find((p) => p.id === pid) || {}).name || pid}: ${U.num(g / 1000, 2)} kg`).join("\n");
-      const ss = (state.sales || []).filter((x) => x.season === season);
+      const ss = ctx.admin ? (state.sales || []).filter((x) => x.season === season) : [];
       if (ss.length) {
         const skg = ss.reduce((a, x) => a + x.weight_g, 0) / 1000;
         const rev = ss.reduce((a, x) => a + x.total_eur, 0);
@@ -757,8 +882,10 @@ BL.mockServer = (function () {
       const u = {
         id: `USR-${BL.auth.randomHex(5)}`, name, surname: String(body.surname || "").trim(), email,
         farm_name: String(body.farm_name || "").trim(), role: body.role === "TECNICO" ? "TECNICO" : "TRUFICULTOR",
-        salt, password_hash: hashPwd(salt, pwd), created_at: new Date().toISOString(),
+        account_role: "ADMIN", active: true, language: body.language || null,
+        salt, password_hash: hashPwd(salt, pwd), created_at: new Date().toISOString(), last_login_at: new Date().toISOString(),
       };
+      u.org_id = u.id;
       // Datos de la explotación del nuevo usuario
       let initial = null;
       try {
@@ -778,13 +905,101 @@ BL.mockServer = (function () {
       const email = String(body.email || "").trim().toLowerCase();
       const u = users().find((x) => x.email === email);
       if (!u || hashPwd(u.salt, String(body.password || "")) !== u.password_hash) return fail(401, "Email o contraseña incorrectos");
-      useUser(u.id);
-      return ok({ token: createSession(u.id), user: publicUser(u) });
+      if (u.active === false) return fail(403, "Tu acceso a esta explotación está desactivado. Habla con el administrador.");
+      const list = users();
+      const me = list.find((x) => x.id === u.id);
+      me.last_login_at = new Date().toISOString();
+      writeJSON(USERS_KEY, list);
+      useUser(orgOf(u));
+      return ok({ token: createSession(u.id), user: publicUser(me) });
     }],
 
     ["POST", /^\/auth\/forgot-password$/, () => ok({ sent: true, message: "Si el email está registrado, recibirás un enlace para crear una contraseña nueva." }, 202)],
 
     ["GET", /^\/auth\/me$/, (m, q, b, ctx) => ok({ user: publicUser(ctx.user) })],
+
+    ["PATCH", /^\/auth\/me$/, (m, q, body, ctx) => {
+      const list = users();
+      const me = list.find((x) => x.id === ctx.user.id);
+      if (body.language !== undefined) me.language = ["es", "en", "fr", "it"].includes(body.language) ? body.language : null;
+      writeJSON(USERS_KEY, list);
+      return ok({ user: publicUser(me) });
+    }],
+
+    ["POST", /^\/auth\/change-password$/, (m, q, body, ctx) => {
+      const list = users();
+      const me = list.find((x) => x.id === ctx.user.id);
+      if (!me.must_change_password && hashPwd(me.salt, String(body.current_password || "")) !== me.password_hash) return fail(401, "La contraseña actual no es correcta", { field: "current_password" });
+      const pwd = String(body.new_password || "");
+      if (!validPassword(pwd)) return fail(422, "La contraseña debe tener al menos 8 caracteres, con letras y números", { field: "new_password" });
+      me.salt = BL.auth.randomHex(12);
+      me.password_hash = hashPwd(me.salt, pwd);
+      me.must_change_password = false;
+      writeJSON(USERS_KEY, list);
+      return ok({ user: publicUser(me) });
+    }],
+
+    // ---------------- Equipo de la explotación (solo administrador) ----------------
+    ["GET", /^\/team$/, (m, q, b, ctx) => {
+      const org = orgOf(ctx.user);
+      const members = users().filter((u) => orgOf(u) === org).map(publicUser)
+        .sort((a, b) => (a.account_role === "ADMIN" ? -1 : 1) - (b.account_role === "ADMIN" ? -1 : 1) || a.name.localeCompare(b.name));
+      return ok({ members });
+    }],
+
+    ["POST", /^\/team$/, (m, q, body, ctx) => {
+      const name = String(body.name || "").trim();
+      const email = String(body.email || "").trim().toLowerCase();
+      const pwd = String(body.password || "");
+      if (!name) return fail(422, "Escribe el nombre del trabajador", { field: "name" });
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return fail(422, "El email no es válido", { field: "email" });
+      if (!validPassword(pwd)) return fail(422, "La contraseña provisional debe tener al menos 8 caracteres, con letras y números", { field: "password" });
+      const list = users();
+      if (list.some((u) => u.email === email)) return fail(409, "Ya existe una cuenta con ese email", { field: "email" });
+      const salt = BL.auth.randomHex(12);
+      const w = {
+        id: `USR-${BL.auth.randomHex(5)}`, name, surname: String(body.surname || "").trim(), email,
+        role: "TRUFICULTOR", account_role: "WORKER", org_id: orgOf(ctx.user), job: String(body.job || "").trim(),
+        active: true, must_change_password: true, created_by: ctx.user.id,
+        salt, password_hash: hashPwd(salt, pwd), created_at: new Date().toISOString(), last_login_at: null,
+      };
+      list.push(w);
+      writeJSON(USERS_KEY, list);
+      return ok({ member: publicUser(w) }, 201);
+    }],
+
+    ["PATCH", /^\/team\/([^/]+)$/, (m, q, body, ctx) => {
+      const id = decodeURIComponent(m[1]);
+      const list = users();
+      const w = list.find((u) => u.id === id && orgOf(u) === orgOf(ctx.user));
+      if (!w) return fail(404, "Esa persona no pertenece a tu explotación");
+      if (w.id === ctx.user.id && body.active === false) return fail(409, "No puedes desactivar tu propia cuenta");
+      if (body.name !== undefined && String(body.name).trim()) w.name = String(body.name).trim();
+      if (body.surname !== undefined) w.surname = String(body.surname || "").trim();
+      if (body.job !== undefined) w.job = String(body.job || "").trim();
+      if (body.active !== undefined && accountRole(w) === "WORKER") w.active = !!body.active;
+      if (body.password !== undefined) {
+        const pwd = String(body.password || "");
+        if (!validPassword(pwd)) return fail(422, "La contraseña provisional debe tener al menos 8 caracteres, con letras y números", { field: "password" });
+        w.salt = BL.auth.randomHex(12);
+        w.password_hash = hashPwd(w.salt, pwd);
+        w.must_change_password = true;
+      }
+      writeJSON(USERS_KEY, list);
+      if (w.active === false || body.password !== undefined) dropSessionsOf(w.id);
+      return ok({ member: publicUser(w) });
+    }],
+
+    ["DELETE", /^\/team\/([^/]+)$/, (m, q, b, ctx) => {
+      const id = decodeURIComponent(m[1]);
+      const list = users();
+      const w = list.find((u) => u.id === id && orgOf(u) === orgOf(ctx.user));
+      if (!w) return fail(404, "Esa persona no pertenece a tu explotación");
+      if (accountRole(w) === "ADMIN") return fail(409, "No se puede quitar al administrador de la explotación");
+      writeJSON(USERS_KEY, list.filter((u) => u.id !== id));
+      dropSessionsOf(id);
+      return ok(null, 204);
+    }],
 
     ["POST", /^\/auth\/logout$/, (m, q, b, ctx) => {
       const all = sessions();
@@ -830,6 +1045,27 @@ BL.mockServer = (function () {
       addNotebook({ date: U.todayISODate(), parcel_id: id, type: "ALTA_PARCELA", detail: `Alta de parcela ${p.is_igp ? "inscrita en IGP" : "monitorizada"} · ${U.num(p.area_ha, 2)} ha · ${p.host_species}${recintos.length ? ` · ${recintos.length} recinto(s) SIGPAC` : ""}`, origin: "SISTEMA" });
       save();
       return ok({ parcel: enrichParcel(p) }, 201);
+    }],
+
+    ["PATCH", /^\/parcels\/([^/]+)$/, (m, q, body) => {
+      const id = decodeURIComponent(m[1]);
+      const p = state.parcels.find((x) => x.id === id);
+      if (!p) return fail(404, "Parcela no encontrada");
+      body = body || {};
+      if (body.name !== undefined) {
+        if (!String(body.name).trim()) return fail(422, "El nombre de la parcela no puede quedar vacío", { fields: ["name"] });
+        p.name = String(body.name).trim();
+      }
+      if (body.municipality !== undefined && String(body.municipality).trim()) p.municipality = String(body.municipality).trim();
+      if (body.host_species !== undefined) p.host_species = body.host_species || p.host_species;
+      if (body.planted_year !== undefined) p.planted_year = body.planted_year ? Number(body.planted_year) : null;
+      if (body.trees !== undefined) p.trees = body.trees ? Number(body.trees) : null;
+      if (body.irrigation !== undefined) p.irrigation = body.irrigation || "";
+      if (body.is_igp !== undefined) p.is_igp = !!body.is_igp;
+      if (body.notes !== undefined) p.notes = String(body.notes || "").trim();
+      p.updated_at = new Date().toISOString();
+      save();
+      return ok({ parcel: enrichParcel(p) });
     }],
 
     ["DELETE", /^\/parcels\/([^/]+)$/, (m) => {
@@ -957,7 +1193,7 @@ BL.mockServer = (function () {
       return ok(null, 204);
     }],
 
-    ["GET", /^\/reports\/season-summary$/, (m, q) => {
+    ["GET", /^\/reports\/season-summary$/, (m, q, b, ctx) => {
       const season = q.season || BL.agro.seasonOf(U.todayISODate());
       const hs = state.harvests.filter((h) => h.season === season);
       const ss = state.sales.filter((x) => x.season === season);
@@ -994,6 +1230,14 @@ BL.mockServer = (function () {
       const harvested_kg = kg(hs.reduce((a, h) => a + h.weight_g, 0));
       const sold_kg = kg(ss.reduce((a, x) => a + x.weight_g, 0));
       const revenue = ss.reduce((a, x) => a + x.total_eur, 0);
+      if (!ctx.admin) {
+        // El trabajador ve la producción, pero no ventas, precios ni ingresos
+        return ok({
+          season, harvested_kg, lots: hs.length, money_hidden: true,
+          by_category: by_category.map((c) => ({ category: c.category, label: c.label, harvested_kg: c.harvested_kg })),
+          weekly_harvest, by_parcel,
+        });
+      }
       return ok({
         season, harvested_kg, sold_kg, stock_kg: +Math.max(0, harvested_kg - sold_kg).toFixed(3), lots: hs.length, sales_count: ss.length,
         revenue_eur: +revenue.toFixed(2), pending_eur: +ss.filter((x) => !x.paid).reduce((a, x) => a + x.total_eur, 0).toFixed(2),
@@ -1003,7 +1247,7 @@ BL.mockServer = (function () {
     }],
 
     // ---------------- Calendario ----------------
-    ["GET", /^\/calendar$/, (m, q) => {
+    ["GET", /^\/calendar$/, (m, q, b, ctx) => {
       const err = required(q, ["from", "to"]);
       if (err) return err;
       const inRange = (d) => d >= q.from && d <= q.to;
@@ -1021,12 +1265,23 @@ BL.mockServer = (function () {
           deletable: n.type !== "COSECHA" && n.type !== "ALTA_PARCELA",
         });
       });
-      if (!q.parcel_id) {
+      if (!q.parcel_id && ctx.admin) {
         state.sales.filter((x) => inRange(x.date)).forEach((x) => events.push({
           id: x.id, kind: "VENTA", type: "VENTA", date: x.date, title: `Venta ${U.num(x.weight_g / 1000, 2)} kg`,
           detail: `${x.buyer_name} · ${BL.agro.categoryLabel(x.category)} · ${U.num(x.price_eur_kg, 0)} €/kg · ${U.num(x.total_eur, 2)} €${x.paid ? "" : " · pendiente de cobro"}`,
           parcel_id: null, parcel_name: null, quantity: x.weight_g, unit: "g", total_eur: x.total_eur, buyer_name: x.buyer_name, paid: x.paid, deletable: true,
         }));
+      }
+      if (!q.parcel_id && Array.isArray(state.dogs)) {
+        const active = state.dogs.filter((d) => d.active !== false);
+        state.dog_events.filter((x) => inRange(x.date) && x.type !== "PESO").forEach((x) => {
+          const d = active.find((y) => y.id === x.dog_id);
+          if (!d) return;
+          events.push({ id: x.id, kind: "PERRO", type: x.type, date: x.date, title: `${d.name}: ${x.title}`, detail: x.detail, dog_id: d.id, dog_name: d.name, parcel_id: null, parcel_name: null, deletable: false });
+        });
+        active.flatMap(dogReminders).filter((r) => inRange(r.due_date)).forEach((r) => {
+          events.push({ id: `DUE-${r.event_id}`, kind: "PERRO", type: "AVISO", date: r.due_date, title: `${r.dog_name}: toca ${r.title}`, detail: r.status === "OVERDUE" ? "Vencida" : "Próxima dosis", dog_id: r.dog_id, dog_name: r.dog_name, due: true, parcel_id: null, parcel_name: null, deletable: false });
+        });
       }
       events.sort((a, b) => a.date.localeCompare(b.date));
       return ok({ from: q.from, to: q.to, events });
@@ -1063,9 +1318,9 @@ BL.mockServer = (function () {
       return ok(null, 204);
     }],
 
-    ["POST", /^\/assistant\/chat$/, async (m, q, body) => {
+    ["POST", /^\/assistant\/chat$/, async (m, q, body, ctx) => {
       if (!body || (!body.message && !body.image_base64)) return fail(422, "Mensaje vacío");
-      return ok(await assistant(body));
+      return ok(await assistant(body, ctx));
     }],
 
     ["GET", /^\/sigpac\/recinto$/, async (m, q) => {
@@ -1088,23 +1343,123 @@ BL.mockServer = (function () {
       catch (e) { return fail(502, "No se ha podido obtener la lista de municipios del SIGPAC"); }
     }],
 
+    // ---------------- Perros truferos ----------------
+    ["GET", /^\/dogs$/, () => ok({ dogs: state.dogs.filter((d) => d.active !== false).map(enrichDog).sort((a, b) => a.name.localeCompare(b.name)) })],
+
+    ["GET", /^\/dogs\/reminders$/, () => ok({ reminders: state.dogs.filter((d) => d.active !== false).flatMap(dogReminders).filter((r) => r.status !== "OK").sort((a, b) => a.due_date.localeCompare(b.due_date)) })],
+
+    ["GET", /^\/dogs\/([^/]+)$/, (m) => {
+      const d = state.dogs.find((x) => x.id === decodeURIComponent(m[1]));
+      if (!d) return fail(404, "Perro no encontrado");
+      const events = state.dog_events.filter((x) => x.dog_id === d.id).sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
+      const lots = state.harvests.filter((h) => norm(h.dog_name || "") === norm(d.name)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 20)
+        .map((h) => ({ lot_code: h.lot_code, date: h.date, category: h.category, weight_g: h.weight_g, pieces: h.pieces, parcel_id: h.parcel_id, parcel_name: (state.parcels.find((p) => p.id === h.parcel_id) || {}).name || "–" }));
+      return ok({ dog: enrichDog(d), events, lots });
+    }],
+
+    ["POST", /^\/dogs$/, (m, q, body) => {
+      const name = String(body.name || "").trim();
+      if (!name) return fail(422, "Escribe el nombre del perro", { field: "name" });
+      if (state.dogs.some((d) => d.active !== false && norm(d.name) === norm(name))) return fail(409, `Ya tienes un perro llamado ${name}`, { field: "name" });
+      state.dog_counter = (state.dog_counter || 0) + 1;
+      const d = {
+        id: `DOG-${String(state.dog_counter).padStart(3, "0")}-${Date.now().toString(36).slice(-3).toUpperCase()}`,
+        name, breed: String(body.breed || "").trim(), sex: body.sex === "H" ? "H" : "M", birth_date: body.birth_date || null,
+        chip: String(body.chip || "").trim(), color: String(body.color || "").trim(), trainer: String(body.trainer || "").trim(),
+        notes: String(body.notes || "").trim(), photo: body.photo || null, active: true, created_at: new Date().toISOString(),
+      };
+      state.dogs.push(d);
+      save();
+      return ok({ dog: enrichDog(d) }, 201);
+    }],
+
+    ["PATCH", /^\/dogs\/([^/]+)$/, (m, q, body) => {
+      const d = state.dogs.find((x) => x.id === decodeURIComponent(m[1]));
+      if (!d) return fail(404, "Perro no encontrado");
+      if (body.name !== undefined) {
+        const name = String(body.name || "").trim();
+        if (!name) return fail(422, "Escribe el nombre del perro", { field: "name" });
+        d.name = name;
+      }
+      ["breed", "chip", "color", "trainer", "notes"].forEach((k) => { if (body[k] !== undefined) d[k] = String(body[k] || "").trim(); });
+      if (body.sex !== undefined) d.sex = body.sex === "H" ? "H" : "M";
+      if (body.birth_date !== undefined) d.birth_date = body.birth_date || null;
+      if (body.photo !== undefined) d.photo = body.photo || null;
+      save();
+      return ok({ dog: enrichDog(d) });
+    }],
+
+    ["DELETE", /^\/dogs\/([^/]+)$/, (m) => {
+      const d = state.dogs.find((x) => x.id === decodeURIComponent(m[1]));
+      if (!d) return fail(404, "Perro no encontrado");
+      // Se da de baja (no se borra) para conservar la trazabilidad de los lotes de cosecha
+      d.active = false;
+      save();
+      return ok(null, 204);
+    }],
+
+    ["POST", /^\/dogs\/([^/]+)\/events$/, (m, q, body) => {
+      const d = state.dogs.find((x) => x.id === decodeURIComponent(m[1]));
+      if (!d) return fail(404, "Perro no encontrado");
+      const err = required(body, ["type", "date"]);
+      if (err) return err;
+      if (!DOG_EVENT_TYPES.includes(body.type)) return fail(422, "Tipo de anotación no válido");
+      if (body.type === "PESO" && !(Number(body.weight_kg) > 0)) return fail(422, "Indica el peso en kg", { field: "weight_kg" });
+      if (body.next_due && body.next_due < body.date) return fail(422, "La próxima dosis no puede ser anterior a la fecha", { field: "next_due" });
+      state.dog_event_counter = (state.dog_event_counter || 0) + 1;
+      const ev = {
+        id: `DEV-${String(state.dog_event_counter).padStart(4, "0")}-${Date.now().toString(36).slice(-3).toUpperCase()}`,
+        dog_id: d.id, type: body.type, date: body.date, title: String(body.title || "").trim() || BL.agro.dogEventLabel(body.type),
+        detail: String(body.detail || "").trim(), next_due: body.next_due || null, vet: String(body.vet || "").trim(),
+        cost_eur: body.cost_eur === "" || body.cost_eur === undefined || body.cost_eur === null ? null : Number(body.cost_eur),
+        weight_kg: body.weight_kg ? Number(body.weight_kg) : null, created_at: new Date().toISOString(),
+        created_by: actor ? actor.id : null, created_by_name: actor ? fullName(actor) : "",
+      };
+      state.dog_events.push(ev);
+      save();
+      return ok({ event: ev, dog: enrichDog(d) }, 201);
+    }],
+
+    ["DELETE", /^\/dogs\/([^/]+)\/events\/([^/]+)$/, (m) => {
+      const id = decodeURIComponent(m[2]);
+      if (!state.dog_events.some((x) => x.id === id)) return fail(404, "Anotación no encontrada");
+      state.dog_events = state.dog_events.filter((x) => x.id !== id);
+      save();
+      return ok(null, 204);
+    }],
+
     ["POST", /^\/demo\/reset$/, () => { reset(); return ok({ reset: true }); }],
   ];
 
   const PUBLIC_ROUTES = [/^\/health$/, /^\/auth\/(register|login|forgot-password)$/];
+  // Lo que solo puede hacer el administrador de la explotación
+  const ADMIN_ONLY = [
+    [/^(POST|PATCH|DELETE)$/, /^\/parcels(\/|$)/],
+    [/.*/, /^\/sales(\/|$)/],
+    [/.*/, /^\/team(\/|$)/],
+    [/^POST$/, /^\/demo\/reset$/],
+    [/^DELETE$/, /^\/dogs\/[^/]+$/],
+  ];
 
   async function handle(method, fullPath, body, ctx = {}) {
     const [lo, hi] = BL.config.DEMO_LATENCY_MS;
     await new Promise((r) => setTimeout(r, lo + Math.random() * (hi - lo)));
 
+    actor = null;
     const [path, qs] = fullPath.split("?");
     const query = Object.fromEntries(new URLSearchParams(qs || ""));
 
     if (!PUBLIC_ROUTES.some((re) => re.test(path))) {
       const u = userFromToken(ctx.token);
       if (!u) return fail(401, "Tu sesión ha caducado. Vuelve a iniciar sesión.");
+      if (u.active === false) return fail(401, "Tu acceso a esta explotación está desactivado. Habla con el administrador.");
       ctx.user = u;
-      useUser(u.id);
+      ctx.admin = isAdmin(u);
+      actor = u;
+      if (!ctx.admin && ADMIN_ONLY.some(([mre, pre]) => mre.test(method) && pre.test(path))) {
+        return fail(403, "Esto solo lo puede hacer el administrador de la explotación");
+      }
+      useUser(orgOf(u));
       if (!state) load();
     }
     for (const [mth, re, fn] of routes) {

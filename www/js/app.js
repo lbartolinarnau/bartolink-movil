@@ -14,7 +14,53 @@ window.BL = window.BL || {};
     calendario: BL.modules.calendar,
     igp: BL.modules.igp,
     cuaderno: BL.modules.notebook,
+    perros: BL.modules.dogs,
+    equipo: BL.modules.team,
   };
+
+  // ---------------- Rol en la explotación ----------------
+  BL.isAdmin = () => ((BL.auth.getUser() || {}).account_role || "ADMIN") === "ADMIN";
+  function applyRole() {
+    const admin = BL.isAdmin();
+    document.body.classList.toggle("role-admin", admin);
+    document.body.classList.toggle("role-worker", !admin);
+  }
+
+  function openChangePassword(forced) {
+    U.openModal({
+      title: forced ? "Pon tu propia contraseña" : "Cambiar contraseña",
+      icon: "fa-key",
+      size: "sm",
+      body: `
+        <form class="space-y-3" novalidate>
+          ${forced ? `<div class="text-sm text-slate-300">Has entrado con una contraseña provisional. Elige ahora una contraseña tuya para seguir.</div>` : `<div><label class="label" for="cp-cur">Contraseña actual</label><input id="cp-cur" type="password" class="input" autocomplete="current-password"></div>`}
+          <div><label class="label" for="cp-new">Contraseña nueva</label><input id="cp-new" type="password" class="input" autocomplete="new-password"></div>
+          <div><label class="label" for="cp-new2">Repite la contraseña nueva</label><input id="cp-new2" type="password" class="input" autocomplete="new-password"></div>
+          <div class="text-xs text-slate-500">Mínimo 8 caracteres, con letras y números.</div>
+        </form>`,
+      actions: [
+        ...(forced ? [] : [{ label: "Cancelar", cls: "btn btn-secondary" }]),
+        { label: '<i class="fa-solid fa-check"></i> Guardar contraseña', cls: "btn btn-primary", close: false, onClick: async (m) => {
+          const nw = m.querySelector("#cp-new").value, nw2 = m.querySelector("#cp-new2").value;
+          if (nw !== nw2) { U.toast("Las dos contraseñas no coinciden", "warning"); return false; }
+          try {
+            const r = await BL.api.changePassword(m.querySelector("#cp-cur") ? m.querySelector("#cp-cur").value : "", nw);
+            BL.auth.setUser(r.user);
+            U.closeModal();
+            U.toast("Contraseña guardada", "success");
+          } catch (e) { U.toast(e.message, "error", 6000); }
+          return false;
+        } },
+      ],
+    });
+    if (forced) {
+      const wrap = document.getElementById("bl-modal");
+      const x = wrap && wrap.querySelector("[data-close]");
+      if (x) x.remove();
+      // No se puede cerrar tocando fuera: hay que poner la contraseña
+      if (wrap) wrap.addEventListener("click", (e) => { if (e.target === wrap) e.stopImmediatePropagation(); }, true);
+    }
+  }
   const initialized = {};
   let current = null;
 
@@ -57,6 +103,8 @@ window.BL = window.BL || {};
       ["calendario", "fa-calendar-days", "Agenda", "Calendario de labores, lluvia, cosechas y ventas", "text-blue-400"],
       ["cuaderno", "fa-book", "Cuaderno de campo", "Anota labores, riegos, tratamientos y lluvia", "text-emerald-400"],
       ["historico", "fa-chart-line", "Histórico de datos", "Cómo ha evolucionado el suelo en cada sensor", "text-cyan-400"],
+      ["perros", "fa-dog", "Perros truferos", "Fichas, vacunas, veterinario y rendimiento", "text-amber-400"],
+      ...(BL.isAdmin() ? [["equipo", "fa-people-group", "Equipo", "Da de alta a tus trabajadores y gestiona su acceso", "text-emerald-400"]] : []),
     ];
     const m = U.openModal({
       title: "Más opciones",
@@ -143,7 +191,7 @@ window.BL = window.BL || {};
             <div class="min-w-0"><div class="text-xs text-slate-400">Sesión iniciada como</div><div class="font-semibold text-white truncate">${U.esc((BL.auth.getUser() || {}).email || "")}</div></div>
             <button id="btn-logout" class="btn btn-secondary btn-sm"><i class="fa-solid fa-right-from-bracket"></i> Salir</button>
           </div>
-          ${live ? "" : `<div class="list-card">
+          ${live || !BL.isAdmin() ? "" : `<div class="list-card">
             <div class="font-semibold text-white mb-1">Restablecer la demo</div>
             <div class="text-xs text-slate-400 mb-3">Borra las parcelas, cosechas, ventas y anotaciones de tu cuenta y vuelve a los datos de ejemplo.</div>
             <button id="btn-reset-demo" class="btn btn-danger btn-sm"><i class="fa-solid fa-rotate-left"></i> Restablecer datos de demo</button>
@@ -199,6 +247,10 @@ window.BL = window.BL || {};
         </div>
         <div class="grid grid-cols-1 gap-2">
           ${u.farm_name ? `<div class="list-card !p-2.5"><div class="text-[11px] text-slate-400">Explotación</div><div class="text-white font-semibold">${U.esc(u.farm_name)}</div></div>` : ""}
+          <div class="list-card !p-2.5"><div class="text-[11px] text-slate-400">Acceso</div><div class="text-white font-semibold">${BL.isAdmin() ? '<i class="fa-solid fa-crown text-amber-400 mr-1"></i>Administrador de la explotación' : `<i class="fa-solid fa-helmet-safety text-cyan-400 mr-1"></i>Trabajador${u.job ? " · " + U.esc(u.job) : ""}`}</div></div>
+          ${BL.isAdmin() ? `<a href="#/equipo" data-acc-team class="list-card !p-2.5 flex items-center justify-between hover:border-emerald-700/60"><span class="text-white font-semibold"><i class="fa-solid fa-people-group text-emerald-400 mr-1"></i>Equipo y trabajadores</span><i class="fa-solid fa-chevron-right text-slate-600"></i></a>` : ""}
+          <div class="list-card !p-2.5"><label class="text-[11px] text-slate-400 block mb-1" for="acc-lang"><i class="fa-solid fa-globe mr-1"></i>Idioma de la aplicación</label>${BL.i18n.selectHTML("acc-lang")}</div>
+          <button data-acc-pwd class="list-card !p-2.5 flex items-center justify-between text-left hover:border-emerald-700/60"><span class="text-white font-semibold"><i class="fa-solid fa-key text-amber-400 mr-1"></i>Cambiar contraseña</span><i class="fa-solid fa-chevron-right text-slate-600"></i></button>
           <div class="list-card !p-2.5"><div class="text-[11px] text-slate-400">Perfil</div><div class="text-white font-semibold">${u.role === "TECNICO" ? "Ingeniero/a o técnico/a" : "Truficultor/a"}</div></div>
           <div class="list-card !p-2.5"><div class="text-[11px] text-slate-400">Cliente desde</div><div class="text-white font-semibold">${U.fmtDate(u.created_at, { day: "numeric", month: "long", year: "numeric" })}</div></div>
         </div>`,
@@ -206,6 +258,16 @@ window.BL = window.BL || {};
         { label: '<i class="fa-solid fa-gear"></i> Ajustes', cls: "btn btn-secondary", onClick: () => setTimeout(openSettings, 50) },
         { label: '<i class="fa-solid fa-right-from-bracket"></i> Cerrar sesión', cls: "btn btn-danger", onClick: logout },
       ],
+      onOpen: (m) => {
+        const t = m.querySelector("[data-acc-team]");
+        if (t) t.addEventListener("click", () => U.closeModal());
+        m.querySelector("[data-acc-pwd]").addEventListener("click", () => { U.closeModal(); setTimeout(() => openChangePassword(false), 50); });
+        m.querySelector("#acc-lang").addEventListener("change", async (e) => {
+          const l = e.target.value;
+          try { await BL.api.updateMe({ language: l }); } catch (err) { /* se guarda solo en este dispositivo */ }
+          BL.i18n.setLang(l);
+        });
+      },
     });
   }
 
@@ -247,6 +309,9 @@ window.BL = window.BL || {};
       const me = await BL.api.me();
       BL.auth.setUser(me.user);
       S.state.user = me.user;
+      try {
+        if (me.user.language && !localStorage.getItem("bartolink.lang") && me.user.language !== BL.i18n.lang()) { BL.i18n.setLang(me.user.language); return; }
+      } catch (e) { /* nada */ }
     } catch (e) {
       hideSplash();
       if (e.status !== 401) U.toast(e.message, "error", 8000);
@@ -254,6 +319,7 @@ window.BL = window.BL || {};
       return;
     }
     setupUserUI();
+    applyRole();
 
     try {
       await S.ensureLoaded();
@@ -268,6 +334,7 @@ window.BL = window.BL || {};
 
     refreshHeader();
     refreshHealth();
+    if ((BL.auth.getUser() || {}).must_change_password) openChangePassword(true);
 
     // Refresco periódico de sensores (en producción llegan por LoRaWAN cada ~15 min)
     setInterval(async () => {

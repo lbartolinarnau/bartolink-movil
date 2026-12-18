@@ -180,7 +180,8 @@ body.drawing .leaflet-container { cursor: crosshair; }
 .pdf-sheet .muted { color: #6a5a4a; }
 .pdf-sheet table { width: 100%; border-collapse: collapse; margin-top: 8px; }
 .pdf-sheet th { background: #efe8df; text-align: left; padding: 6px; font-size: 10px; border: 1px solid #ddd2c4; }
-.pdf-sheet td { padding: 6px; border: 1px solid #ddd2c4; vertical-align: top; }
+.pdf-sheet td { padding: 5px; border: 1px solid #ddd2c4; vertical-align: top; overflow-wrap: anywhere; }
+.pdf-sheet tr { page-break-inside: avoid; break-inside: avoid; }
 .pdf-sheet .total td { font-weight: 700; background: #f3ede0; }
 
 /* ---------- Impresión de etiqueta IGP ---------- */
@@ -288,3 +289,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   main#workspace { padding-bottom: calc(var(--nav-h) + var(--nav-pad) + 72px); }
   #assistant-fab { bottom: calc(var(--nav-h) + var(--nav-pad) + 12px); }
 }
+
+/* Rol en la explotación: el trabajador no ve lo que solo puede hacer el administrador */
+body.role-worker .admin-only { display: none !important; }

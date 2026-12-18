@@ -39,6 +39,7 @@ BL.salesUI = (function () {
     let r;
     try { r = await BL.api.seasonSummary(season); } catch (e) { host.innerHTML = `<div class="card p-6 text-red-300">${U.esc(e.message)}</div>`; return; }
 
+    if (r.money_hidden) return renderProductionSummary(host, r);
     const empty = !r.lots && !r.sales_count;
     host.innerHTML = `
       <div class="grid grid-cols-2 lg:grid-cols-6 gap-3">
@@ -86,15 +87,15 @@ BL.salesUI = (function () {
 
     mk("ch-weekly", {
       type: "bar",
-      data: { labels: r.weekly_harvest.map((w) => U.fmtDate(w.week_start, { day: "numeric", month: "short" })), datasets: [{ label: "Kg recogidos", data: r.weekly_harvest.map((w) => w.kg), backgroundColor: "#d9a043", borderRadius: 6 }] },
+      data: { labels: r.weekly_harvest.map((w) => U.fmtDate(w.week_start, { day: "numeric", month: "short" })), datasets: [{ label: BL.i18n.t("Kg recogidos"), data: r.weekly_harvest.map((w) => w.kg), backgroundColor: "#d9a043", borderRadius: 6 }] },
       options: chartOpts({ plugins: { legend: { display: false } } }),
     });
     mk("ch-monthly", {
       data: {
-        labels: r.monthly_sales.map((x) => new Date(x.month + "-15").toLocaleDateString("es-ES", { month: "short", year: "2-digit" })),
+        labels: r.monthly_sales.map((x) => new Date(x.month + "-15").toLocaleDateString(BL.i18n.locale(), { month: "short", year: "2-digit" })),
         datasets: [
-          { type: "bar", label: "Ingresos (€)", data: r.monthly_sales.map((x) => x.revenue_eur), backgroundColor: "#8aa14a", borderRadius: 6, yAxisID: "y" },
-          { type: "line", label: "Kg vendidos", data: r.monthly_sales.map((x) => x.kg), borderColor: "#d9a043", backgroundColor: "#d9a043", tension: 0.3, yAxisID: "y1" },
+          { type: "bar", label: BL.i18n.t("Ingresos (€)"), data: r.monthly_sales.map((x) => x.revenue_eur), backgroundColor: "#8aa14a", borderRadius: 6, yAxisID: "y" },
+          { type: "line", label: BL.i18n.t("Kg vendidos"), data: r.monthly_sales.map((x) => x.kg), borderColor: "#d9a043", backgroundColor: "#d9a043", tension: 0.3, yAxisID: "y1" },
         ],
       },
       options: chartOpts({ scales: {
@@ -106,15 +107,49 @@ BL.salesUI = (function () {
     mk("ch-cat", {
       type: "bar",
       data: { labels: cats.map((c) => c.label), datasets: [
-        { label: "Cosechado", data: cats.map((c) => c.harvested_kg), backgroundColor: "#d9a043", borderRadius: 4 },
-        { label: "Vendido", data: cats.map((c) => c.sold_kg), backgroundColor: "#8aa14a", borderRadius: 4 },
-        { label: "En stock", data: cats.map((c) => c.stock_kg), backgroundColor: "#85735f", borderRadius: 4 },
+        { label: BL.i18n.t("Cosechado"), data: cats.map((c) => c.harvested_kg), backgroundColor: "#d9a043", borderRadius: 4 },
+        { label: BL.i18n.t("Vendido"), data: cats.map((c) => c.sold_kg), backgroundColor: "#8aa14a", borderRadius: 4 },
+        { label: BL.i18n.t("En stock"), data: cats.map((c) => c.stock_kg), backgroundColor: "#85735f", borderRadius: 4 },
       ] },
       options: chartOpts(),
     });
     mk("ch-price", {
       type: "bar",
-      data: { labels: cats.map((c) => c.label), datasets: [{ label: "€/kg", data: cats.map((c) => c.avg_price_eur_kg || 0), backgroundColor: cats.map((c) => CAT_COLORS[c.category]), borderRadius: 6 }] },
+      data: { labels: cats.map((c) => c.label), datasets: [{ label: BL.i18n.t("€/kg"), data: cats.map((c) => c.avg_price_eur_kg || 0), backgroundColor: cats.map((c) => CAT_COLORS[c.category]), borderRadius: 6 }] },
+      options: chartOpts({ plugins: { legend: { display: false } } }),
+    });
+  }
+
+  // Resumen para trabajadores: solo producción (sin ventas, precios ni ingresos)
+  function renderProductionSummary(host, r) {
+    const pieces = null;
+    host.innerHTML = `
+      <div class="grid grid-cols-2 gap-3">
+        ${kpi("Trufa recogida", `${U.num(r.harvested_kg, 2)} <span class="text-sm text-slate-400">kg</span>`, `${r.lots} lotes`)}
+        ${kpi("Lotes registrados", `${r.lots}`, `campaña ${U.esc(r.season)}`)}
+      </div>
+      ${!r.lots ? `<div class="card p-8 text-center text-slate-400"><i class="fa-solid fa-basket-shopping text-3xl text-slate-600 mb-2"></i><div>Todavía no hay cosechas en la campaña ${U.esc(r.season)}.</div></div>` : `
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="card p-4"><h3 class="font-bold text-white text-sm mb-1">Recolección por semana</h3><div class="text-xs text-slate-400 mb-2">Kilos recogidos cada semana de la campaña</div><div class="h-56 md:h-64 relative"><canvas id="ch-weekly"></canvas></div></div>
+        <div class="card p-4"><h3 class="font-bold text-white text-sm mb-1">Recogido por categoría</h3><div class="text-xs text-slate-400 mb-2">Kilos</div><div class="h-56 md:h-64 relative"><canvas id="ch-cat"></canvas></div></div>
+      </div>
+      <div class="card p-4 space-y-2">
+        <h3 class="font-bold text-white text-sm">Producción por parcela</h3>
+        ${r.by_parcel.map((p) => `<div class="list-card flex justify-between items-center gap-2">
+          <div class="min-w-0"><b class="text-white">${U.esc(p.parcel_name)}</b><div class="text-xs text-slate-400">${U.num(p.area_ha, 2)} ha</div></div>
+          <div class="text-right flex-shrink-0"><div class="font-bold text-amber-300">${U.num(p.kg, 2)} kg</div><div class="text-xs text-slate-400">${p.kg_per_ha !== null ? U.num(p.kg_per_ha, 2) + " kg/ha" : ""}</div></div>
+        </div>`).join("")}
+      </div>`}`;
+    if (!r.lots || typeof Chart === "undefined") return;
+    const mk = (id, cfg) => { const c = host.querySelector("#" + id); if (c) charts.push(new Chart(c.getContext("2d"), cfg)); };
+    mk("ch-weekly", {
+      type: "bar",
+      data: { labels: r.weekly_harvest.map((w) => U.fmtDate(w.week_start, { day: "numeric", month: "short" })), datasets: [{ label: BL.i18n.t("Kg recogidos"), data: r.weekly_harvest.map((w) => w.kg), backgroundColor: "#d9a043", borderRadius: 6 }] },
+      options: chartOpts({ plugins: { legend: { display: false } } }),
+    });
+    mk("ch-cat", {
+      type: "bar",
+      data: { labels: r.by_category.map((c) => c.label), datasets: [{ label: BL.i18n.t("Kg"), data: r.by_category.map((c) => c.harvested_kg), backgroundColor: r.by_category.map((c) => CAT_COLORS[c.category]), borderRadius: 6 }] },
       options: chartOpts({ plugins: { legend: { display: false } } }),
     });
   }
@@ -209,7 +244,7 @@ BL.salesUI = (function () {
     const teur = rows.reduce((a, x) => a + x.total_eur, 0);
     const html = `
       <h1>Registro de ventas de trufa · Campaña ${U.esc(season)}</h1>
-      <div class="muted">Generado por BARTOLINK el ${new Date().toLocaleString("es-ES")}</div>
+      <div class="muted">Generado por BARTOLINK el ${new Date().toLocaleString(BL.i18n.locale())}</div>
       <table>
         <tr><th>Fecha</th><th>Comprador</th><th>NIF/CIF</th><th>Categoría</th><th>Kg</th><th>€/kg</th><th>Total €</th><th>Cobrada</th><th>Factura</th><th>Lotes</th></tr>
         ${rows.map((x) => `<tr><td>${U.fmtDate(x.date)}</td><td>${U.esc(x.buyer_name)}</td><td>${U.esc(x.buyer_tax_id || "")}</td><td>${U.esc(A.categoryLabel(x.category))}</td><td>${U.num(x.weight_g / 1000, 3)}</td><td>${U.num(x.price_eur_kg, 2)}</td><td>${U.num(x.total_eur, 2)}</td><td>${x.paid ? "Sí" : "No"}</td><td>${U.esc(x.invoice_ref || "")}</td><td>${(x.lot_codes || []).map(U.esc).join(", ")}</td></tr>`).join("")}
@@ -258,8 +293,8 @@ BL.salesUI = (function () {
           <div class="sm:col-span-2"><label class="label" for="sv-notes">Notas <span class="text-slate-500 font-normal">(opcional)</span></label><textarea id="sv-notes" class="textarea" rows="2"></textarea></div>
         </form>`,
       actions: [
-        { label: "Cancelar", cls: "btn btn-secondary" },
-        { label: '<i class="fa-solid fa-check"></i> Guardar venta', cls: "btn btn-primary", close: false, onClick: (m) => submitSale(m, prefill.origin) },
+        { label: BL.i18n.t("Cancelar"), cls: "btn btn-secondary" },
+        { label: BL.i18n.t('<i class="fa-solid fa-check"></i> Guardar venta'), cls: "btn btn-primary", close: false, onClick: (m) => submitSale(m, prefill.origin) },
       ],
       onOpen: (m) => {
         const upd = () => {

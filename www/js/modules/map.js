@@ -209,7 +209,7 @@ BL.modules.map = (function () {
         <div class="tech-only text-slate-400">Pendiente ${rec.pendiente_media ?? "–"} % · Altitud ${rec.altitud ?? "–"} m · Regadío ${rec.coef_regadio ?? "–"} %</div>
         ${owner
           ? `<div class="pt-1 text-emerald-300"><i class="fa-solid fa-circle-check mr-1"></i>Ya registrada como <b>${U.esc(owner.name)}</b></div>`
-          : `<button data-alta class="btn btn-sm btn-primary w-full mt-2"><i class="fa-solid fa-plus"></i> Dar de alta esta parcela</button>`}`;
+          : BL.isAdmin() ? `<button data-alta class="btn btn-sm btn-primary w-full mt-2"><i class="fa-solid fa-plus"></i> Dar de alta esta parcela</button>` : ""}`;
       const b = el.querySelector("[data-alta]");
       if (b) b.addEventListener("click", () => { map.closePopup(); BL.modules.igp.openParcelForm({ recintos: [rec] }); });
       popup.setContent(el);
@@ -286,9 +286,9 @@ BL.modules.map = (function () {
           <h2 class="font-bold text-white">Mis parcelas <span class="text-slate-500 font-normal text-sm">(${parcels.length})</span></h2>
           <div class="text-xs text-slate-400">${parcels.filter((p) => p.is_igp).length} inscrita(s) en la IGP Trufa Negra de Teruel</div>
         </div>
-        <button data-addparcel class="btn btn-sm btn-primary flex-shrink-0"><i class="fa-solid fa-plus"></i> Alta de parcela</button>
+        <button data-addparcel class="btn btn-sm btn-primary flex-shrink-0 admin-only"><i class="fa-solid fa-plus"></i> Alta de parcela</button>
       </div>
-      ${parcels.length ? `<div class="text-xs text-slate-400">Toca una parcela de la lista o del mapa para ver su detalle.</div>` : `<button data-addparcel class="w-full list-card text-left border-dashed !border-emerald-600/60">
+      ${parcels.length ? `<div class="text-xs text-slate-400">Toca una parcela de la lista o del mapa para ver su detalle.</div>` : !BL.isAdmin() ? `<div class="list-card text-sm text-slate-400">Todavía no hay parcelas. Las da de alta el administrador de la explotación.</div>` : `<button data-addparcel class="w-full list-card text-left border-dashed !border-emerald-600/60">
         <div class="font-bold text-white"><i class="fa-solid fa-map-location-dot text-emerald-400 mr-1"></i> Da de alta tu primera parcela</div>
         <div class="text-xs text-slate-400 mt-1">Tócala en el mapa del SIGPAC, búscala por polígono y parcela o dibújala.</div>
       </button>`}
@@ -330,9 +330,10 @@ BL.modules.map = (function () {
       ${backBtn()}
       <div>
         <div class="flex items-start justify-between gap-2">
-          <h2 class="text-xl font-extrabold text-white">${U.esc(p.name)}</h2>
-          ${statusChip(p.status)}
+          <h2 class="text-xl font-extrabold text-white min-w-0">${U.esc(p.name)}</h2>
+          <button data-editparcel class="btn btn-sm btn-secondary flex-shrink-0 admin-only"><i class="fa-solid fa-pen-to-square"></i> Editar</button>
         </div>
+        <div class="mt-1">${statusChip(p.status)}</div>
         <div class="text-sm text-slate-400">${U.esc(p.municipality)} (Teruel) ${p.is_igp ? '· <span class="text-amber-300 font-semibold">Inscrita en IGP</span>' : "· Monitorizada"}</div>
       </div>
 
@@ -342,6 +343,7 @@ BL.modules.map = (function () {
         ${info("Árbol huésped", `<i>${U.esc(p.host_species)}</i>`)}
         ${info("Plantación", p.planted_year ? `${p.planted_year}${p.trees ? ` · ${p.trees} árboles` : ""}` : "–")}
         ${info("Riego", U.esc(p.irrigation || "–"))}
+        ${p.notes ? `<div class="col-span-2">${info("Notas", `<span class="font-normal text-sm">${U.esc(p.notes)}</span>`)}</div>` : ""}
         ${info("Campaña actual", `${U.num(p.season_kg, 2)} kg`)}
       </div>
 
@@ -375,9 +377,10 @@ BL.modules.map = (function () {
       </div>
       <div class="flex justify-end pt-1">
         ${ss.length ? `<span class="text-xs text-slate-500">Para borrar esta parcela, retira antes sus sensores.</span>`
-          : `<button data-delparcel class="btn btn-sm btn-ghost text-red-300"><i class="fa-solid fa-trash"></i> Borrar parcela</button>`}
+          : `<button data-delparcel class="btn btn-sm btn-ghost text-red-300 admin-only"><i class="fa-solid fa-trash"></i> Borrar parcela</button>`}
       </div>`;
     wirePanel();
+    panel.querySelector("[data-editparcel]").addEventListener("click", () => BL.modules.igp.openParcelEditForm(p.id));
     const del = panel.querySelector("[data-delparcel]");
     if (del) del.addEventListener("click", async () => {
       await BL.modules.igp.deleteParcel(p.id);

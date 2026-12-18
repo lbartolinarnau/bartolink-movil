@@ -15,6 +15,7 @@ BL.calendarWidget = (function () {
     LLUVIA: { label: "Lluvia", color: "blue", icon: "fa-cloud-rain" },
     COSECHA: { label: "Cosechas", color: "violet", icon: "fa-basket-shopping" },
     VENTA: { label: "Ventas", color: "emerald", icon: "fa-receipt" },
+    PERRO: { label: "Perros", color: "orange", icon: "fa-dog" },
   };
   const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
@@ -22,7 +23,7 @@ BL.calendarWidget = (function () {
   let month = null;        // "YYYY-MM"
   let selected = null;     // "YYYY-MM-DD"
   let parcelFilter = "";
-  const kinds = { LABOR: true, LLUVIA: true, COSECHA: true, VENTA: true };
+  const kinds = { LABOR: true, LLUVIA: true, COSECHA: true, VENTA: true, PERRO: true };
   let events = [];
   let loading = true;
 
@@ -59,7 +60,7 @@ BL.calendarWidget = (function () {
   }
 
   function renderShell() {
-    const t0 = new Date(month + "-15T12:00:00").toLocaleDateString("es-ES", { month: "long", year: "numeric" });
+    const t0 = new Date(month + "-15T12:00:00").toLocaleDateString(BL.i18n.locale(), { month: "long", year: "numeric" });
     const title = t0.charAt(0).toUpperCase() + t0.slice(1);
     root.innerHTML = `
       <div class="${opts.compact ? "space-y-3" : "p-4 md:p-6 max-w-7xl mx-auto flex flex-col gap-4"}">
@@ -75,7 +76,7 @@ BL.calendarWidget = (function () {
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <select id="cal-parcel" class="select !w-auto" aria-label="Parcela"><option value="">Todas las parcelas</option>${S.state.parcels.map((p) => `<option value="${U.esc(p.id)}" ${p.id === parcelFilter ? "selected" : ""}>${U.esc(p.name)}</option>`).join("")}</select>
-            <div class="flex flex-wrap gap-1">${Object.entries(KIND).map(([k, v]) => `<button data-kind="${k}" class="chip !py-1.5 !px-3 ${kinds[k] ? `border-${v.color}-600 bg-${v.color}-950/70 text-${v.color}-300` : "border-slate-700 bg-slate-900 text-slate-500 line-through"}"><i class="fa-solid ${v.icon}"></i>${v.label}</button>`).join("")}</div>
+            <div class="flex flex-wrap gap-1">${Object.entries(KIND).filter(([k]) => k !== "VENTA" || BL.isAdmin()).map(([k, v]) => `<button data-kind="${k}" class="chip !py-1.5 !px-3 ${kinds[k] ? `border-${v.color}-600 bg-${v.color}-950/70 text-${v.color}-300` : "border-slate-700 bg-slate-900 text-slate-500 line-through"}"><i class="fa-solid ${v.icon}"></i>${v.label}</button>`).join("")}</div>
           </div>
         </div>
 
@@ -142,7 +143,7 @@ BL.calendarWidget = (function () {
       <div class="card p-3"><div class="text-xs text-slate-400"><i class="fa-solid fa-person-digging text-cyan-400 mr-1"></i>Labores del mes</div><div class="text-xl font-extrabold text-white">${labors}</div></div>
       <div class="card p-3"><div class="text-xs text-slate-400"><i class="fa-solid fa-cloud-rain text-blue-400 mr-1"></i>Lluvia registrada</div><div class="text-xl font-extrabold text-white">${U.num(rainMm / parcelsWithRain)} <span class="text-sm text-slate-400">mm</span></div><div class="text-[11px] text-slate-500">${parcelFilter ? "en la parcela" : "media por parcela con pluviómetro"}</div></div>
       <div class="card p-3"><div class="text-xs text-slate-400"><i class="fa-solid fa-basket-shopping text-violet-400 mr-1"></i>Trufa recogida</div><div class="text-xl font-extrabold text-white">${U.num(harvestKg, 2)} <span class="text-sm text-slate-400">kg</span></div></div>
-      <div class="card p-3"><div class="text-xs text-slate-400"><i class="fa-solid fa-receipt text-emerald-400 mr-1"></i>Ventas del mes</div><div class="text-xl font-extrabold text-emerald-300">${U.num(salesEur, 0)} €</div><div class="text-[11px] text-slate-500">${sales.length} ventas</div></div>`;
+      <div class="card p-3 admin-only"><div class="text-xs text-slate-400"><i class="fa-solid fa-receipt text-emerald-400 mr-1"></i>Ventas del mes</div><div class="text-xl font-extrabold text-emerald-300">${U.num(salesEur, 0)} €</div><div class="text-[11px] text-slate-500">${sales.length} ventas</div></div>`;
   }
 
   function renderGrid() {
@@ -193,7 +194,7 @@ BL.calendarWidget = (function () {
     host.innerHTML = `
       <div>
         <div class="text-xs text-slate-400 uppercase font-semibold tracking-wider">Día seleccionado</div>
-        <div class="text-lg font-extrabold text-white">${U.esc((() => { const d = new Date(selected + "T12:00:00").toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }); return d.charAt(0).toUpperCase() + d.slice(1); })())}</div>
+        <div class="text-lg font-extrabold text-white">${U.esc((() => { const d = new Date(selected + "T12:00:00").toLocaleDateString(BL.i18n.locale(), { weekday: "long", day: "numeric", month: "long" }); return d.charAt(0).toUpperCase() + d.slice(1); })())}</div>
       </div>
       ${list.length ? `<div class="space-y-2">${list.map((e) => {
         const st = eventStyle(e);
@@ -211,7 +212,7 @@ BL.calendarWidget = (function () {
           <button data-add="labor" class="btn btn-secondary btn-sm"><i class="fa-solid fa-pen text-cyan-400"></i> Labor</button>
           <button data-add="lluvia" class="btn btn-secondary btn-sm"><i class="fa-solid fa-cloud-rain text-blue-400"></i> Lluvia</button>
           <button data-add="cosecha" class="btn btn-secondary btn-sm"><i class="fa-solid fa-basket-shopping text-violet-400"></i> Cosecha</button>
-          <button data-add="venta" class="btn btn-secondary btn-sm"><i class="fa-solid fa-receipt text-emerald-400"></i> Venta</button>
+          <button data-add="venta" class="btn btn-secondary btn-sm admin-only"><i class="fa-solid fa-receipt text-emerald-400"></i> Venta</button>
         </div>
       </div>`}`;
 
@@ -232,6 +233,7 @@ BL.calendarWidget = (function () {
       ["Fecha", U.fmtDate(e.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })],
       e.parcel_name ? ["Parcela", U.esc(e.parcel_name)] : null,
       e.kind === "LABOR" ? ["Labor", U.esc(A.laborType(e.type).label)] : null,
+      e.kind === "PERRO" ? ["Perro", U.esc(e.dog_name)] : null,
       e.kind === "VENTA" ? ["Comprador", U.esc(e.buyer_name)] : null,
       e.kind === "VENTA" ? ["Importe", `${U.num(e.total_eur, 2)} € · ${e.paid ? "cobrada" : '<span class="text-red-300">pendiente de cobro</span>'}`] : null,
       e.quantity !== null && e.quantity !== undefined && e.kind !== "VENTA" ? ["Cantidad", `${U.num(e.quantity, 2)} ${U.esc(e.unit || "")}`] : null,
@@ -244,6 +246,7 @@ BL.calendarWidget = (function () {
       const lot = (e.detail || "").match(/TRUF-\d{4}-[A-Z]+-\d{4}/);
       if (lot) actions.push({ label: '<i class="fa-solid fa-qrcode"></i> Ver pasaporte', cls: "btn btn-secondary", onClick: () => { setTimeout(() => BL.navigate("igp", { lote: lot[0] }), 50); } });
     }
+    if (e.kind === "PERRO") actions.push({ label: '<i class="fa-solid fa-dog"></i> Ver la cartilla', cls: "btn btn-secondary", onClick: () => { setTimeout(() => BL.navigate("perros", { id: e.dog_id }), 50); } });
     if (e.kind === "VENTA") actions.push({ label: '<i class="fa-solid fa-chart-column"></i> Ver en Cosecha y ventas', cls: "btn btn-secondary", onClick: () => { setTimeout(() => BL.navigate("igp", { tab: "ventas" }), 50); } });
     if (e.deletable) actions.push({ label: '<i class="fa-solid fa-trash"></i> Borrar', cls: "btn btn-danger", close: false, onClick: async () => {
       if (!(await U.confirmDialog("¿Borrar este registro?", { okLabel: "Borrar", danger: true }))) return false;

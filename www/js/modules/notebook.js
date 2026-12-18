@@ -210,7 +210,7 @@ BL.modules.notebook = (function () {
           BL.modules.assistant.listenOnce((text) => {
             const ta = m.querySelector("#nb-detail");
             ta.value = (ta.value ? ta.value + " " : "") + text;
-          });
+          }, m.querySelector("#nb-detail"));
         });
       },
     });
@@ -252,7 +252,7 @@ BL.modules.notebook = (function () {
     const p = filters.parcel ? S.parcel(filters.parcel) : null;
     const html = `
       <h1>Cuaderno de campo de la explotación</h1>
-      <div class="muted">${p ? `Parcela: ${U.esc(p.name)} (${U.esc(p.municipality)}) · SIGPAC Pol. ${p.sigpac.polygon} - Parc. ${p.sigpac.parcel}` : "Todas las parcelas"}${filters.from || filters.to ? ` · Periodo: ${filters.from ? U.fmtDate(filters.from) : "inicio"} – ${filters.to ? U.fmtDate(filters.to) : "hoy"}` : ""} · Generado por BARTOLINK el ${new Date().toLocaleString("es-ES")}</div>
+      <div class="muted">${p ? `Parcela: ${U.esc(p.name)} (${U.esc(p.municipality)}) · SIGPAC Pol. ${p.sigpac.polygon} - Parc. ${p.sigpac.parcel}` : "Todas las parcelas"}${filters.from || filters.to ? ` · Periodo: ${filters.from ? U.fmtDate(filters.from) : "inicio"} – ${filters.to ? U.fmtDate(filters.to) : "hoy"}` : ""} · Generado por BARTOLINK el ${new Date().toLocaleString(BL.i18n.locale())}</div>
       <table>
         <tr><th>Fecha</th><th>Parcela</th><th>SIGPAC</th><th>Labor</th><th>Detalle</th><th>Producto</th><th>Dosis</th><th>Cantidad</th><th>Operario</th></tr>
         ${list.map((e) => `<tr><td>${U.fmtDate(e.date)}</td><td>${U.esc(e.parcel_name)}<br><span class="muted">${U.esc(e.municipality)}</span></td><td>${U.esc(e.sigpac)}</td><td>${U.esc(A.laborType(e.type).label)}</td><td>${U.esc(e.detail)}</td><td>${U.esc(e.product || "")}</td><td>${U.esc(e.dose || "")}</td><td>${qty(e)}</td><td>${U.esc(e.operator || "")}</td></tr>`).join("")}
