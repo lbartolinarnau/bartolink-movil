@@ -20,6 +20,7 @@
   --emerald: #8aa14a;
   --nav-h: 64px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
 }
 
 html, body { height: 100%; }
@@ -266,3 +267,24 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .sug-chip { display: inline-block; max-width: 100%; text-align: left; white-space: normal; line-height: 1.3; padding: .45rem .8rem; border-radius: 999px; border: 1px solid #D3C5B0; background: #F1E9DC; color: #3A2F28; font-size: 13px; font-weight: 600; }
 .sug-chip:hover { border-color: #66792d; }
 .sug-toggle { display: inline-flex; align-items: center; gap: .4rem; padding: .4rem .8rem; border-radius: 999px; border: 1px dashed #D3C5B0; color: #66792d; font-size: 13px; font-weight: 700; background: transparent; }
+
+/* =====================================================================
+ * Pantalla completa en iPhone / Android (app instalada)
+ * La cabecera deja sitio a la barra de estado (hora, batería) y la página
+ * nunca se desplaza entera: solo se desplaza el contenido.
+ * ===================================================================== */
+.app-header { padding-top: var(--safe-top); height: calc(4rem + var(--safe-top)) !important; }
+@media (max-width: 767px) {
+  html, body { overflow: hidden; overscroll-behavior: none; }
+  body { position: fixed; inset: 0; width: 100%; height: auto !important; }
+  #assistant-panel { padding-top: var(--safe-top); }
+  #auth-screen { padding-top: var(--safe-top); }
+  main#workspace { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+}
+@media (max-width: 767px) {
+  /* Barra inferior más baja y fina: aprovecha la zona del indicador de inicio del iPhone */
+  :root { --nav-h: 58px; --nav-pad: max(calc(var(--safe-bottom) - 16px), 4px); }
+  .bottom-nav { height: calc(var(--nav-h) + var(--nav-pad)); padding-bottom: var(--nav-pad); }
+  main#workspace { padding-bottom: calc(var(--nav-h) + var(--nav-pad) + 72px); }
+  #assistant-fab { bottom: calc(var(--nav-h) + var(--nav-pad) + 12px); }
+}

@@ -286,9 +286,18 @@ BL.utils = (function () {
     return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
   }
 
+  // Desplaza solo el área de contenido (nunca la página entera: en el iPhone
+  // eso subía la cabecera por debajo de la barra de estado).
+  function scrollIntoWorkspace(el) {
+    const ws = document.getElementById("workspace");
+    if (!ws || !el) return;
+    const top = el.getBoundingClientRect().top - ws.getBoundingClientRect().top + ws.scrollTop - 8;
+    ws.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  }
+
   return {
     esc, miniMarkdown, num, fmtDate, fmtDateTime, timeAgo, todayISODate, uid, seededRandom,
     rings, polygonAreaHa, centroid, titleCase, toast, openModal, closeModal, confirmDialog, downloadCSV, exportPDF,
-    imageFileToBase64, debounce,
+    imageFileToBase64, debounce, scrollIntoWorkspace,
   };
 })();

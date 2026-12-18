@@ -261,7 +261,7 @@ BL.modules.map = (function () {
   }
 
   function scrollPanelIntoView() {
-    if (window.innerWidth < 768) setTimeout(() => panel.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+    if (window.innerWidth < 768) setTimeout(() => U.scrollIntoWorkspace(panel), 80);
   }
 
   // ---------------- Panel lateral ----------------

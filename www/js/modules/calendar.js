@@ -181,7 +181,7 @@ BL.calendarWidget = (function () {
       if (!selected.startsWith(month)) { month = selected.slice(0, 7); renderShell(); load(); return; }
       renderGrid();
       renderDay();
-      if (window.innerWidth < 1280) setTimeout(() => root.querySelector("#cal-day").scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+      if (window.innerWidth < 1280) setTimeout(() => U.scrollIntoWorkspace(root.querySelector("#cal-day")), 50);
     }));
   }
 
