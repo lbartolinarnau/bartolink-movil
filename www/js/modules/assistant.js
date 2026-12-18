@@ -83,12 +83,30 @@ BL.modules.assistant = (function () {
     persist();
     list.innerHTML = "";
     welcome();
+    suggestionsOpen = true;
+    renderSuggestions();
   }
+
+  // Las preguntas de ejemplo se muestran al empezar; en cuanto se pregunta algo se pliegan
+  // para que la respuesta se vea entera, y se pueden volver a abrir con un botón.
+  let suggestionsOpen = null;
 
   function renderSuggestions() {
     const host = document.getElementById("assistant-suggestions");
-    host.innerHTML = SUGGESTIONS.map((s) => `<button class="chip border-slate-700 bg-slate-900 text-slate-300 hover:border-emerald-600 hover:text-white !py-1.5 !px-3 !text-xs">${U.esc(s)}</button>`).join("");
-    host.querySelectorAll("button").forEach((b, i) => b.addEventListener("click", () => { input.value = SUGGESTIONS[i]; send(); }));
+    if (suggestionsOpen === null) suggestionsOpen = messages.filter((m) => m.role === "user").length === 0;
+    host.classList.toggle("is-open", suggestionsOpen);
+    if (!suggestionsOpen) {
+      host.innerHTML = `<button data-sug-toggle class="sug-toggle"><i class="fa-regular fa-lightbulb"></i> Ver preguntas de ejemplo</button>`;
+    } else {
+      host.innerHTML = `<div class="flex items-center justify-between w-full mb-1">
+          <span class="text-xs font-semibold text-slate-400"><i class="fa-regular fa-lightbulb mr-1"></i>Toca una pregunta para enviarla</span>
+          ${messages.some((m) => m.role === "user") ? `<button data-sug-toggle class="text-xs font-semibold text-emerald-400 px-2 py-1"><i class="fa-solid fa-chevron-down mr-1"></i>Ocultar</button>` : ""}
+        </div>
+        ${SUGGESTIONS.map((t, i) => `<button data-sug="${i}" class="sug-chip">${U.esc(t)}</button>`).join("")}`;
+    }
+    host.querySelectorAll("[data-sug]").forEach((b) => b.addEventListener("click", () => { input.value = SUGGESTIONS[Number(b.dataset.sug)]; send(); }));
+    const tg = host.querySelector("[data-sug-toggle]");
+    if (tg) tg.addEventListener("click", () => { suggestionsOpen = !suggestionsOpen; renderSuggestions(); if (suggestionsOpen) list.scrollTop = list.scrollHeight; });
   }
 
   function autosize() {
@@ -208,6 +226,7 @@ BL.modules.assistant = (function () {
     if (busy || (!text && !attachment)) return;
     busy = true;
     sendBtn.disabled = true;
+    if (suggestionsOpen) { suggestionsOpen = false; renderSuggestions(); }
     const img = attachment;
     pushUser(text, img);
     input.value = "";

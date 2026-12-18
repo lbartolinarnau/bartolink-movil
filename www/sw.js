@@ -1,5 +1,5 @@
 /* BARTOLINK · Service worker (generado por scripts/build-www.mjs) */
-const VERSION = "bartolink-fad384c325f3";
+const VERSION = "bartolink-4727dd8101e7";
 const FILES = [
  "./",
  "css/app.css",
